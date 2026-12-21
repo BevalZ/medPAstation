@@ -163,7 +163,7 @@ jobs:
     name: Test downloaded Windows desktop
     runs-on: windows-latest
     needs: desktop
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -176,10 +176,19 @@ jobs:
         with:
           name: medPAstation-desktop-windows-latest
           path: desktop
-      - name: Verify installer and run standalone desktop without DSH
+      - name: Install the downloaded NSIS package with its offline runtime
         shell: pwsh
         run: |
           $installer = Get-Item desktop/bundle/nsis/*.exe -ErrorAction Stop
           if (!$installer) { throw 'Missing NSIS package' }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List
-          node tools/smoke-windows.mjs
+          $target = Join-Path $env:RUNNER_TEMP 'medPAstation'
+          $setup = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "NSIS exit code $($setup.ExitCode)" }
+          $binary = Get-Item "$target/medpastation-desktop.exe" -ErrorAction Stop
+          if ((Get-FileHash $binary).Hash -ne (Get-FileHash desktop/medpastation-desktop.exe).Hash) {
+            throw 'Installed binary differs from the downloaded executable'
+          }
+          "INSTALLED_DESKTOP=$($binary.FullName)" >> $env:GITHUB_ENV
+      - name: Verify installed desktop without DSH
+        run: node tools/smoke-windows.mjs

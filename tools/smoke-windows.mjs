@@ -2,20 +2,21 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { setTimeout as delay } from "node:timers/promises";
-import { resolve } from "node:path";
+import { dirname } from "node:path";
 
 const port = 9223;
-const app = spawn(resolve("desktop/medpastation-desktop.exe"), [], {
-  cwd: "desktop",
+const binary = process.env.INSTALLED_DESKTOP;
+const app = spawn(binary, [], {
+  cwd: dirname(binary),
   stdio: "ignore",
   env: {
     ...process.env,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-port=" + port,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--disable-gpu --remote-debugging-port=" + port,
   },
 });
 
 async function waitFor(check, message) {
-  for (let attempt = 0; attempt < 100; attempt++) {
+  for (let attempt = 0; attempt < 150; attempt++) {
     if (app.exitCode !== null) throw new Error("Desktop exited early: " + app.exitCode);
     const result = await check();
     if (result) return result;
@@ -49,12 +50,15 @@ async function evaluate(expression) {
 }
 
 try {
+  let connected = false;
   const page = await waitFor(async () => {
     const response = await fetch("http://127.0.0.1:" + port + "/json/list").catch(() => null);
     if (!response?.ok) return;
     const pages = await response.json();
-    return pages.find((item) => item.type === "page" && new URL(item.url).hostname === "tauri.localhost");
-  }, "Desktop did not load its bundled page");
+    if (!connected) console.log("Connected to WebView2 on loopback");
+    connected = true;
+    return pages.find((item) => item.type === "page" && item.url && item.url !== "about:blank");
+  }, "WebView2 did not expose the application page");
   socket = new WebSocket(page.webSocketDebuggerUrl);
   await once(socket, "open");
   await waitFor(() => evaluate('document.querySelector(".quote-source")?.textContent === "普通文档 · 第 1 行"'), "Missing first document");

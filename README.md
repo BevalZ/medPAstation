@@ -4,11 +4,28 @@ medPAstation 是一款面向医生个人的本地优先临床复盘工作站，�
 
 ## 当前原型
 
-当前交付包括 Rust 核心、命令行演示和 R03 桌面骨架。桌面界面展示同一天两份合成文档，支持鼠标和方向键切换文档、点击转写行定位原话，并演示迟到任务结果的丢弃。桌面任务只返回 mock ID，不写入真实数据。R03 暂未包含真实音频、数据库、持久化和模型。
+桌面样机默认打开本地演示工作区，界面标有「演示数据 / 模拟处理」。桌面和命令行共用 [合成夹具](fixtures/lines.tsv)。桌面任务只返回模拟编号，当前选择保存在内存中，退出后清空。真实音频、数据库、模型与导出功能留待后续阶段。
+
+## 试用 R03 桌面样机
+
+在 [GitHub Actions](https://github.com/BevalZ/medPAstation/actions/workflows/ci.yml) 选择通过的 CI 运行，从 Artifacts 下载对应压缩包并解压。
+
+| 系统 | 产物 | 打开方式 |
+| --- | --- | --- |
+| Windows x64 | `medPAstation-desktop-windows-latest` | 运行 `bundle/nsis/` 下的安装器。已安装 WebView2 时也可直接启动 `medpastation-desktop.exe` |
+| Linux x64 | `medPAstation-desktop-ubuntu-latest` | 兼容系统使用 `bundle/deb/` 下的安装包。已有 GTK 3 和 WebKitGTK 4.1 的系统可给 `medpastation-desktop` 添加执行权限后直接运行 |
+
+Windows 启动先检测 WebView2。检测失败时，系统对话框会提示重新运行随附离线运行时的安装包。演示工作区无需 DSH、账号或模型密钥。
+
+1. 点击普通文档第 2 行，右侧应显示同一行的原话和毫秒区间。
+2. 按 ↓ 切到特别录音，确认原话来自特别录音第 1 行。按 ↑ 返回，焦点和原话应一起切回普通文档。
+3. 点击「运行模拟转写」，核对当前文档的模拟任务编号。切换文档后，新视图只接收本次选择的响应。
+
+## 命令行与核心验收
 
 同一天的两份合成文档都有第 1 行，只有特别录音的第 1 行包含「记录完成」。普通文档引用这句话时，应留在待核对列表。修订号改变后，旧引用需要重新核对。
 
-Rust 核心需要 Rust 和 Cargo 1.88+。桌面包另需 Node.js 22 和 npm。所有正式测试、构建和打包由 GitHub Actions 执行，本地只下载 Actions 产物并验证。
+GitHub Actions 使用 Rust stable（核心要求 1.88+）和 Node.js 22，按仓库锁文件安装依赖并构建桌面包。本地仅下载产物验证。以下为 Actions 的核心验收命令。
 
 ~~~sh
 cargo test --workspace --offline --locked
@@ -37,7 +54,7 @@ confirmed 只统计原话片段匹配。医生确认和证据判断需要单独�
 
 业务规则由 [clinical-core](crates/clinical-core/src/lib.rs) 提供，[clinical-app](crates/clinical-app/src/lib.rs) 管理任务，[clinical-demo](crates/clinical-demo/src/main.rs) 串联合成用例。桌面样机位于 apps/desktop，使用 Tauri 2、React 和 TypeScript。
 
-推送 main 后，CI 会测试桌面交互和构建 Windows、Linux 桌面产物。通过 [GitHub Actions](https://github.com/BevalZ/medPAstation/actions) 下载产物后再做本机安装和运行验证。正式 tag 的安装包由 Package release artifacts workflow 远程生成。
+推送 main 后，CI 执行核心、前端和宿主测试，远程构建 Windows NSIS 与 Linux DEB。独立 Windows 任务重新下载产物，启动应用并验证界面和宿主通信。针对已有 tag 的打包工作流由所有者手动触发。
 
 ## 文档
 
