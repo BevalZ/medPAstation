@@ -167,11 +167,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools/smoke-windows.mjs
+          sparse-checkout: tools/smoke-windows.ps1
           sparse-checkout-cone-mode: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - uses: actions/download-artifact@v4
         with:
           name: medPAstation-desktop-windows-latest
@@ -194,4 +191,5 @@ jobs:
           }
           "INSTALLED_DESKTOP=$($binary.FullName)" >> $env:GITHUB_ENV
       - name: Verify installed desktop without DSH
-        run: node tools/smoke-windows.mjs
+        shell: pwsh
+        run: ./tools/smoke-windows.ps1
