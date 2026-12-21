@@ -1612,8 +1612,11 @@ dependencies = [
 name = "medpastation-desktop"
 version = "0.1.0"
 dependencies = [
+ "clinical-app",
+ "clinical-core",
  "clinical-demo",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "windows-sys 0.61.2",
