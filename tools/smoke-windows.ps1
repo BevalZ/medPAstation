@@ -4,16 +4,24 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Windows.Forms
 
-function Wait-ForControl([string]$label) {
-    $condition = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::NameProperty, $label)
+function Wait-ForControl([string]$label, [switch]$Button) {
+    $expected = $label -replace '\s', ''
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         $app.Refresh()
         if ($app.HasExited) { throw "Desktop exited early with code $($app.ExitCode)" }
         if ($app.MainWindowHandle -ne [IntPtr]::Zero) {
             $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
-            $control = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-            if ($control) { return $control }
+            $controls = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.Condition]::TrueCondition)
+            # WebView2 can expose individual React text nodes as adjacent UIA elements.
+            $names = foreach ($control in $controls) {
+                $name = $control.Current.Name -replace '\s', ''
+                if ($Button -and $control.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $name -eq $expected) {
+                    return $control
+                }
+                $name
+            }
+            if (!$Button -and ($names -join '').Contains($expected)) { return }
         }
         Start-Sleep -Milliseconds 500
     }
@@ -23,16 +31,16 @@ function Wait-ForControl([string]$label) {
 $env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--disable-gpu --force-renderer-accessibility'
 $app = Start-Process -FilePath $env:INSTALLED_DESKTOP -PassThru
 try {
-    $null = Wait-ForControl '普通文档 · 第 1 行'
+    Wait-ForControl '演示甲：稍后复核。'
     Write-Host 'Installed application loaded its initial document'
-    $button = Wait-ForControl '运行模拟转写'
+    $button = Wait-ForControl '运行模拟转写' -Button
     $button.SetFocus()
     [System.Windows.Forms.SendKeys]::SendWait('{DOWN}')
-    $null = Wait-ForControl '特别录音 · 第 1 行'
+    Wait-ForControl '演示乙：记录完成。'
     Write-Host 'Keyboard navigation updated the quote'
-    $button = Wait-ForControl '运行模拟转写'
+    $button = Wait-ForControl '运行模拟转写' -Button
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    $null = Wait-ForControl '模拟任务编号 · mock-special-demo'
+    Wait-ForControl 'mock-special-demo'
     Write-Host 'Mock IPC returned the selected document ID'
     if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
         throw 'Desktop did not exit cleanly'
