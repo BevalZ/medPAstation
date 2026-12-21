@@ -1,0 +1,91 @@
+import { useEffect, useState } from "react";
+import { cancelMockTranscription, currentJob, runMockTranscription } from "./tauri";
+import type { DocumentId, Task } from "./types";
+
+const labels = {
+  Queued: "排队中", Running: "运行中", Succeeded: "模拟完成",
+  Failed: "失败", Interrupted: "已中断", Cancelled: "已取消",
+};
+
+export function storageMessage(error: unknown) {
+  switch (error) {
+    case "Busy": return "另一个窗口正在使用演示工作区。请先关闭该窗口，再重新打开应用。";
+    case "StorageFull": return "磁盘空间不足，请释放空间后重试。";
+    case "PermissionDenied": return "没有演示目录的读写权限，请检查权限后重试。";
+    case "InvalidManifest": return "演示清单损坏或版本不兼容，已保留原文件。";
+    case "JournalFull": return "演示日志已达容量上限。";
+    default: return "请检查本地演示目录后重试。";
+  }
+}
+
+export function TaskPanel({ documentId }: { documentId: DocumentId }) {
+  const [task, setTask] = useState<Task | null>(null);
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(true);
+  const running = task?.state === "Running" || task?.state === "Queued";
+  const retry = task && ["Failed", "Interrupted", "Cancelled"].includes(task.state);
+
+  useEffect(() => {
+    let active = true;
+    async function refresh() {
+      try {
+        const result = await currentJob(documentId);
+        if (active) setTask(result);
+      } catch (reason) {
+        if (active) setError("读取任务失败。" + storageMessage(reason));
+      } finally {
+        if (active) setPending(false);
+      }
+    }
+    void refresh();
+    return () => { active = false; };
+  }, [documentId]);
+
+  useEffect(() => {
+    if (!running || pending || error) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await currentJob(documentId);
+        if (active) setTask(result);
+      } catch (reason) {
+        if (active) setError("同步任务失败。" + storageMessage(reason));
+      }
+    }, 500);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [documentId, task, running, pending, error]);
+
+  async function update() {
+    setPending(true);
+    try {
+      let result: Task | null;
+      if (error) result = await currentJob(documentId);
+      else if (running && task) result = await cancelMockTranscription(documentId, task.id);
+      else result = await runMockTranscription(documentId, retry ? task.id : null);
+      setTask(result);
+      setError("");
+    } catch (reason) {
+      setError("任务状态未确认。" + storageMessage(reason));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  let action = "运行模拟转写";
+  if (retry) action = "重试模拟转写";
+  if (running) action = "取消任务";
+  if (error) action = "刷新任务";
+  return (
+    <div className="task-panel">
+      <div className="job-status" role="status">
+        <span className={error || task?.state === "Failed" ? "job-dot error" : "job-dot"} />
+        <strong>{pending ? "正在同步" : task ? labels[task.state] : "空闲"}</strong>
+        {task && <span>mock-{documentId} #{task.id}{task.parent && " · 重试自 #" + task.parent}</span>}
+      </div>
+      <button className="primary-button" onClick={update} disabled={pending}>
+        {pending ? "同步中…" : action}
+      </button>
+      {error && <div role="alert">{error}</div>}
+    </div>
+  );
+}

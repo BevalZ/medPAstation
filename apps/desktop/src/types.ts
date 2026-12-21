@@ -18,6 +18,20 @@ export type DemoWorkspace = {
   date: string;
   documents: DemoDocument[];
   source: "演示数据";
+  selection: Selection;
+};
+
+export type Selection = {
+  date: string;
+  documentId: DocumentId;
+  revision: number;
+  lineId: number;
+};
+
+export type Task = {
+  id: number;
+  parent: number | null;
+  state: "Queued" | "Running" | "Succeeded" | "Failed" | "Interrupted" | "Cancelled";
 };
 
 export type RuntimeStatus = {

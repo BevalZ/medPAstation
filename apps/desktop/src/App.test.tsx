@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { demoWorkspace } from "./mockWorkspace";
 import * as desktop from "./tauri";
+import type { Task } from "./types";
 
 beforeEach(() => {
   vi.spyOn(desktop, "saveSelection").mockResolvedValue(undefined);
@@ -14,6 +15,33 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("desktop review shell", () => {
+  it("opens only a current demo bookmark and discards the filename", async () => {
+    render(<App />);
+    const input = await screen.findByLabelText("打开演示书签");
+    const bookmark = { date: demoWorkspace.date, documentId: "main", revision: 1, lineId: 2 };
+    function choose(data: object) {
+      const file = new File([JSON.stringify(data)], "private.json");
+      fireEvent.change(input, { target: { files: [file] } });
+    }
+    choose({ ...bookmark, revision: 2 });
+    expect((await screen.findByRole("alert")).textContent).toContain("书签");
+    expect(desktop.saveSelection).not.toHaveBeenCalled();
+    choose(bookmark);
+    await screen.findByText("普通文档 · 第 2 行");
+    expect(desktop.saveSelection).toHaveBeenCalledWith(bookmark);
+    expect(screen.queryByText(/private/)).toBeNull();
+  });
+
+  it("cancels only the active task for this document", async () => {
+    vi.mocked(desktop.currentJob).mockResolvedValue({ id: 7, state: "Running", parent: null });
+    const cancel = vi.spyOn(desktop, "cancelMockTranscription")
+      .mockResolvedValue({ id: 7, state: "Cancelled", parent: null });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "取消任务" }));
+    await screen.findByText("已取消");
+    expect(cancel).toHaveBeenCalledWith("main", 7);
+  });
+
   it("restores the persisted line and surfaces a failed save without pretending it succeeded", async () => {
     vi.mocked(desktop.loadDemoWorkspace).mockResolvedValue({
       ...demoWorkspace,
@@ -63,23 +91,23 @@ describe("desktop review shell", () => {
   });
 
   it.each(["success", "failure"])("ignores late %s even after switching back", async (outcome) => {
-    let resolve!: (value: string) => void;
+    let resolve!: (value: Task) => void;
     let reject!: () => void;
-    const pending = new Promise<string>((done, fail) => { resolve = done; reject = fail; });
+    const pending = new Promise<Task>((done, fail) => { resolve = done; reject = fail; });
     const start = vi.spyOn(desktop, "runMockTranscription")
-      .mockReturnValueOnce(pending).mockResolvedValueOnce("new-id");
+      .mockReturnValueOnce(pending).mockResolvedValueOnce({ id: 2, state: "Succeeded", parent: null });
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "运行模拟转写" }));
-    expect(start).toHaveBeenCalledWith("main");
+    expect(start).toHaveBeenCalledWith("main", null);
     fireEvent.keyDown(window, { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("option", { name: /普通文档/ }));
-    fireEvent.click(screen.getByRole("button", { name: "运行模拟转写" }));
-    await screen.findByText(/new-id/);
+    fireEvent.click(await screen.findByRole("button", { name: "运行模拟转写" }));
+    await screen.findByText(/mock-main #2/);
     await act(async () => {
-      if (outcome === "success") resolve("old-id");
+      if (outcome === "success") resolve({ id: 1, state: "Succeeded", parent: null });
       else reject();
     });
-    expect(screen.getByRole("status").textContent).toContain("new-id");
+    expect(screen.getByRole("status").textContent).toContain("mock-main #2");
   });
 
   it("never substitutes a browser fixture for an empty host response", async () => {

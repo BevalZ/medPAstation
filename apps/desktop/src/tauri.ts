@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DemoWorkspace, DocumentId, RuntimeStatus } from "./types";
+import type { DemoWorkspace, DocumentId, RuntimeStatus, Selection, Task } from "./types";
 
 export async function loadDemoWorkspace() {
   return invoke<DemoWorkspace>("load_demo_workspace");
@@ -9,6 +9,18 @@ export async function loadRuntimeStatus() {
   return invoke<RuntimeStatus>("runtime_status");
 }
 
-export async function runMockTranscription(documentId: DocumentId) {
-  return invoke<string>("start_mock_transcription", { documentId });
+export async function saveSelection(selection: Selection) {
+  return invoke<void>("save_selection", { selection });
+}
+
+export async function runMockTranscription(documentId: DocumentId, parent: number | null) {
+  return invoke<Task>("start_mock_transcription", { documentId, parent });
+}
+
+export async function currentJob(documentId: DocumentId) {
+  return invoke<Task | null>("current_job", { documentId });
+}
+
+export async function cancelMockTranscription(documentId: DocumentId, id: number) {
+  return invoke<Task>("cancel_mock_transcription", { documentId, id });
 }

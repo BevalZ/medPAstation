@@ -14,6 +14,13 @@ pub struct JobKey {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct JobId(usize);
 
+impl JobId {
+    /// Stable, one-based position in this queue's append-only history.
+    pub fn number(self) -> usize {
+        self.0 + 1
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     Queued,
@@ -54,13 +61,17 @@ pub enum JobError {
 
 pub struct Snapshot(Vec<Job>);
 
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct JobQueue {
     // Append-only history keeps IDs stable across snapshot restoration.
     jobs: Vec<Job>,
 }
 
 impl JobQueue {
+    pub fn history(&self) -> &[Job] {
+        &self.jobs
+    }
+
     pub fn get(&self, id: JobId) -> Option<&Job> {
         self.jobs.get(id.0)
     }

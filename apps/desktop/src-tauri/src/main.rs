@@ -11,6 +11,7 @@ fn webview_error(version: Option<&str>) -> Option<&'static str> {
 }
 
 fn main() {
+    medpastation_desktop_lib::run_worker_if_requested();
     #[cfg(windows)]
     if let Some(message) = webview_error(tauri::webview_version().ok().as_deref()) {
         use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};

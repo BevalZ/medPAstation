@@ -3,6 +3,7 @@ import type { DemoWorkspace } from "./types";
 export const demoWorkspace: DemoWorkspace = {
   date: "2030-01-02",
   source: "演示数据",
+  selection: { date: "2030-01-02", documentId: "main", revision: 1, lineId: 1 },
   documents: [
     {
       id: "main",

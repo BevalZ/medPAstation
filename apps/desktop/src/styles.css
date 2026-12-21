@@ -40,7 +40,16 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .quote-card p { margin: 10px 0 12px; line-height: 1.7; }
 .review-item { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #edf1ee; color: #697875; font-size: 13px; }
 .review-item strong { color: #996b35; font-size: 12px; }
-.footer-status { display: flex; justify-content: end; gap: 20px; padding-top: 15px; }
+.footer-status { display: flex; justify-content: space-between; gap: 20px; padding-top: 15px; }
+.task-panel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.task-panel .job-status { flex: 1; margin: 0; flex-wrap: wrap; }
+.task-panel .primary-button { font-size: 14px; }
+.primary-button:disabled { opacity: .65; cursor: wait; }
+.bookmark { position: relative; display: block; margin-top: 22px; border: 1px solid #b6dec4; border-radius: 9px; padding: 10px; text-align: center; color: #28624f; font-size: 14px; }
+.bookmark input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.bookmark:focus-within { outline: 2px solid #28624f; }
+[role="alert"] { font-size: 14px; color: #99392e; line-height: 1.6; }
+.footer-status button { margin-left: 10px; border: none; background: transparent; color: #28624f; cursor: pointer; text-decoration: underline; }
 .loading-state, .fatal-state { display: grid; min-height: 100vh; place-items: center; color: #63706e; background: #f5f7f4; }
 .fatal-state { color: #a54d46; }
 @media (max-width: 1120px) { .app-shell { padding: 22px 18px 14px; } .workspace-grid { grid-template-columns: 210px minmax(0, 1fr) 260px; gap: 10px; } }

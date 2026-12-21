@@ -1,4 +1,99 @@
+mod store;
+mod worker;
+
+pub use worker::run_worker_if_requested;
 use serde::Serialize;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use store::{Outcome, Result, Selection, Store, Task};
+use tauri::Manager;
+use worker::Worker;
+
+struct Session {
+    store: Store,
+    workers: HashMap<usize, Result<Worker>>,
+}
+
+impl Session {
+    fn current(&mut self, document: &str) -> Result<Option<Task>> {
+        if let Some(job) = self.store.latest(document) {
+            self.poll(job.id)?;
+        }
+        Ok(self.store.latest(document))
+    }
+
+    fn poll(&mut self, id: usize) -> Result<()> {
+        let outcome = match self.workers.get_mut(&id) {
+            Some(Ok(worker)) => worker.poll(id),
+            Some(Err(_)) => Some(Outcome::Failed),
+            None => return Ok(()),
+        };
+        if let Some(outcome) = outcome {
+            self.store.finish(id, outcome)?;
+            self.workers.remove(&id);
+        }
+        Ok(())
+    }
+
+    fn start(&mut self, document: &str, parent: Option<usize>) -> Result<Task> {
+        let id = self.store.start(document, parent)?;
+        self.workers.entry(id).or_insert_with(|| Worker::launch(id, document));
+        self.current(document)?.ok_or("InvalidJob")
+    }
+
+    fn cancel(&mut self, document: &str, id: usize) -> Result<Task> {
+        let task = self.current(document)?.ok_or("InvalidJob")?;
+        if task.id != id {
+            return Err("InvalidJob");
+        }
+        if self.workers.contains_key(&id) {
+            self.store.finish(id, Outcome::Cancelled)?;
+            self.workers.remove(&id);
+        }
+        self.store.latest(document).ok_or("InvalidJob")
+    }
+}
+
+struct Desktop(Arc<Mutex<Result<Session>>>);
+
+impl Desktop {
+    fn new(store: Result<Store>) -> Self {
+        let session = store.map(|store| Session { store, workers: HashMap::new() });
+        let state = Arc::new(Mutex::new(session));
+        let weak = Arc::downgrade(&state);
+        // Reap and commit even when the user has switched documents or reloaded the UI.
+        std::thread::spawn(move || loop {
+            std::thread::sleep(Duration::from_millis(250));
+            let Some(state) = weak.upgrade() else { break };
+            let Ok(mut lock) = state.lock() else { break };
+            let Ok(session) = lock.as_mut() else { break };
+            for id in session.workers.keys().copied().collect::<Vec<_>>() {
+                // A failed write keeps the result pending. The UI also polls and reports the error.
+                let _ = session.poll(id);
+            }
+        });
+        Self(state)
+    }
+
+    fn with<T>(&self, action: impl FnOnce(&mut Session) -> Result<T>) -> Result<T> {
+        let mut lock = self.0.lock().map_err(|_| "StorageError")?;
+        action(lock.as_mut().map_err(|e| *e)?)
+    }
+
+    fn shutdown(&self) {
+        let mut lock = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if let Ok(session) = lock.as_mut() {
+            for id in session.workers.keys().copied().collect::<Vec<_>>() {
+                let _ = session.poll(id);
+            }
+            // Drop and wait for children before releasing the single-writer lock. Unfinished
+            // jobs stay Running on disk so R02 recovery records Interrupted on next startup.
+            session.workers.clear();
+        }
+        *lock = Err("Closed");
+    }
+}
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -22,6 +117,7 @@ struct DemoWorkspace {
     date: String,
     documents: Vec<DemoDocument>,
     source: &'static str,
+    selection: Selection,
 }
 
 #[derive(Serialize)]
@@ -32,8 +128,11 @@ struct RuntimeStatus {
 }
 
 #[tauri::command]
-fn load_demo_workspace() -> Result<DemoWorkspace, &'static str> {
-    let fixture = clinical_demo::demo_documents().map_err(|_| "InvalidFixture")?;
+fn load_demo_workspace(desktop: tauri::State<'_, Desktop>) -> Result<DemoWorkspace> {
+    desktop.with(|session| Ok(workspace(session.store.documents(), session.store.selection().clone())))
+}
+
+fn workspace(fixture: &[clinical_core::Document], selection: Selection) -> DemoWorkspace {
     let documents = fixture
         .iter()
         .zip(["普通文档", "特别录音"])
@@ -53,49 +152,83 @@ fn load_demo_workspace() -> Result<DemoWorkspace, &'static str> {
                 .collect(),
         })
         .collect();
-    Ok(DemoWorkspace {
+    DemoWorkspace {
         date: fixture[0].source().date().into(),
         source: "演示数据",
         documents,
-    })
+        selection,
+    }
 }
 
 #[tauri::command]
 fn runtime_status() -> RuntimeStatus {
-    RuntimeStatus {
-        mode: "mock",
-        online: false,
-        host: "tauri",
-    }
+    RuntimeStatus { mode: "mock", online: false, host: "tauri" }
 }
 
 #[tauri::command]
-async fn start_mock_transcription(document_id: String) -> Result<String, &'static str> {
-    let workspace = load_demo_workspace()?;
-    if !workspace.documents.iter().any(|doc| doc.id == document_id) {
-        return Err("InvalidDocument");
-    }
-    Ok(format!("mock-{document_id}"))
+fn save_selection(desktop: tauri::State<'_, Desktop>, selection: Selection) -> Result<()> {
+    desktop.with(|session| session.store.select(selection))
+}
+
+#[tauri::command]
+fn start_mock_transcription(
+    desktop: tauri::State<'_, Desktop>,
+    document_id: String,
+    parent: Option<usize>,
+) -> Result<Task> {
+    desktop.with(|session| session.start(&document_id, parent))
+}
+
+#[tauri::command]
+fn current_job(desktop: tauri::State<'_, Desktop>, document_id: String) -> Result<Option<Task>> {
+    desktop.with(|session| session.current(&document_id))
+}
+
+#[tauri::command]
+fn cancel_mock_transcription(
+    desktop: tauri::State<'_, Desktop>,
+    document_id: String,
+    id: usize,
+) -> Result<Task> {
+    desktop.with(|session| session.cancel(&document_id, id))
 }
 
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        .setup(|app| {
+            let store = app.path().app_local_data_dir().map_err(|_| "StorageError")
+                .and_then(|directory| Store::open(directory.join("demo-v1")));
+            app.manage(Desktop::new(store));
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             load_demo_workspace,
             runtime_status,
-            start_mock_transcription
+            save_selection,
+            start_mock_transcription,
+            current_job,
+            cancel_mock_transcription
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running medPAstation desktop application");
+        .build(tauri::generate_context!())
+        .expect("error while starting medPAstation desktop application");
+    app.run(|handle, event| {
+        if matches!(event, tauri::RunEvent::Exit) {
+            handle.state::<Desktop>().shutdown();
+        }
+    });
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{load_demo_workspace, runtime_status, start_mock_transcription};
+    use super::*;
 
     #[test]
     fn same_line_number_is_scoped_to_each_demo_document() {
-        let workspace = load_demo_workspace().unwrap();
+        let docs = clinical_demo::demo_documents().unwrap();
+        let selection = Selection {
+            date: "2030-01-02".into(), document_id: "main".into(), revision: 1, line_id: 1,
+        };
+        let workspace = workspace(&docs, selection);
         assert_eq!(workspace.date, "2030-01-02");
         assert_eq!(workspace.documents.len(), 2);
         let main = &workspace.documents[0];
@@ -110,16 +243,5 @@ mod tests {
         assert_eq!(status.mode, "mock");
         assert!(!status.online);
         assert_eq!(status.host, "tauri");
-    }
-
-    #[test]
-    fn mock_task_rejects_unknown_document_ids() {
-        tauri::async_runtime::block_on(async {
-            assert!(start_mock_transcription("main".into()).await.is_ok());
-            assert_eq!(
-                start_mock_transcription("other".into()).await,
-                Err("InvalidDocument")
-            );
-        });
     }
 }
