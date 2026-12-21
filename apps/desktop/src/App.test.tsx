@@ -15,6 +15,26 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("desktop review shell", () => {
+  it("ignores a slow bookmark read after a more recent file choice", async () => {
+    const reads: FileReader[] = [];
+    vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(function (this: FileReader) {
+      reads.push(this);
+    });
+    render(<App />);
+    const input = await screen.findByLabelText("打开演示书签");
+    for (const name of ["first.json", "second.json"]) {
+      fireEvent.change(input, { target: { files: [new File(["{}"], name)] } });
+    }
+    const finish = (reader: FileReader, lineId: number) => {
+      Object.defineProperty(reader, "result", { value: JSON.stringify({ ...demoWorkspace.selection, lineId }) });
+      reader.dispatchEvent(new ProgressEvent("load"));
+    };
+    await act(async () => finish(reads[0], 2));
+    expect(desktop.saveSelection).not.toHaveBeenCalled();
+    await act(async () => finish(reads[1], 1));
+    expect(desktop.saveSelection).toHaveBeenCalledWith(demoWorkspace.selection);
+  });
+
   it("opens only a current demo bookmark and discards the filename", async () => {
     render(<App />);
     const input = await screen.findByLabelText("打开演示书签");

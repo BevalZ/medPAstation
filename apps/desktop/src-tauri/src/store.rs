@@ -8,6 +8,8 @@ use std::path::{Path, PathBuf};
 
 pub type Result<T> = std::result::Result<T, &'static str>;
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
+// Two active demo documents can still finish, recover and change cursor at the limit.
+const RECOVERY_RESERVE: u64 = 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -125,6 +127,7 @@ pub struct Store {
     documents: [Document; 2],
     manifest: Manifest,
     queue: JobQueue,
+    limit: u64,
     #[cfg(test)]
     fail_before_commit: Option<io::ErrorKind>,
 }
@@ -207,21 +210,21 @@ impl Store {
             change.apply(&mut queue, &documents).map_err(|_| "InvalidManifest")?;
         }
         let mut store = Self {
-            _lock: lock, directory, documents, manifest, queue,
+            _lock: lock, directory, documents, manifest, queue, limit: MAX_BYTES,
             #[cfg(test)]
             fail_before_commit: None,
         };
         if fresh {
-            store.persist()?;
+            store.persist(store.limit)?;
         } else if store.queue.history().iter().any(|job| job.state == State::Running) {
             store.record(Change::Recover)?;
         }
         Ok(store)
     }
 
-    fn persist(&mut self) -> Result<()> {
+    fn persist(&mut self, limit: u64) -> Result<()> {
         let bytes = serde_json::to_vec(&self.manifest).map_err(|_| "InvalidManifest")?;
-        if bytes.len() as u64 > MAX_BYTES {
+        if bytes.len() as u64 > limit {
             return Err("JournalFull");
         }
         let staging = self.directory.join("manifest.next");
@@ -257,7 +260,7 @@ impl Store {
             return Ok(());
         }
         let previous = std::mem::replace(&mut self.manifest.selection, selection);
-        if let Err(error) = self.persist() {
+        if let Err(error) = self.persist(self.limit) {
             self.manifest.selection = previous;
             return Err(error);
         }
@@ -267,8 +270,12 @@ impl Store {
     fn record(&mut self, change: Change) -> Result<()> {
         let mut next = self.queue.clone();
         change.apply(&mut next, &self.documents)?;
+        let limit = match change {
+            Change::Start { .. } => self.limit - RECOVERY_RESERVE,
+            _ => self.limit,
+        };
         self.manifest.journal.push(change);
-        if let Err(error) = self.persist() {
+        if let Err(error) = self.persist(limit) {
             self.manifest.journal.pop();
             return Err(error);
         }

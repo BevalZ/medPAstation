@@ -113,3 +113,17 @@ fn failed_atomic_writes_leave_memory_and_disk_at_last_commit() {
     drop(store);
     assert_eq!(dir.open().latest("main").unwrap().state, "Failed");
 }
+
+#[test]
+fn journal_limit_reserves_room_for_terminal_events_and_recovery() {
+    let dir = Sandbox::new();
+    let mut store = dir.open();
+    let id = store.start("main", None).unwrap();
+    let used = fs::metadata(dir.0.join("manifest.json")).unwrap().len();
+    store.limit = used + RECOVERY_RESERVE;
+    assert_eq!(store.start("special-demo", None), Err("JournalFull"));
+    assert!(store.latest("special-demo").is_none());
+    store.finish(id, Outcome::Cancelled).unwrap();
+    drop(store);
+    assert_eq!(dir.open().latest("main").unwrap().state, "Cancelled");
+}

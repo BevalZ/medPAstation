@@ -11,6 +11,7 @@ export function App() {
   const [saving, setSaving] = useState(false);
   const saves = useRef(Promise.resolve());
   const revision = useRef(0);
+  const fileRequest = useRef(0);
   const index = workspace?.documents.findIndex((doc) => doc.id === workspace.selection.documentId) ?? -1;
   const options = useRef<Array<HTMLButtonElement | null>>([]);
 
@@ -55,15 +56,17 @@ export function App() {
   }, [index, workspace, select]);
 
   function openBookmark(file: File) {
+    const request = ++fileRequest.current;
     const token = revision.current;
+    const current = () => request === fileRequest.current && token === revision.current;
     const invalid = () => {
-      if (token === revision.current) setFileError("书签无效或已过期，请选择当前演示工作区的 JSON 书签。");
+      if (current()) setFileError("书签无效或已过期，请选择当前演示工作区的 JSON 书签。");
     };
     if (!workspace || file.size > 1024 || !file.name.toLowerCase().endsWith(".json")) return invalid();
     const reader = new FileReader();
     reader.onerror = invalid;
     reader.onload = () => {
-      if (token !== revision.current) return;
+      if (!current()) return;
       try {
         const data = JSON.parse(String(reader.result));
         const doc = workspace.documents.find((item) => item.id === data.documentId);
