@@ -14,14 +14,15 @@ function Wait-ForControl([string]$label, [switch]$Button) {
             $controls = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants,
                 [System.Windows.Automation.Condition]::TrueCondition)
             # WebView2 can expose individual React text nodes as adjacent UIA elements.
-            $names = foreach ($control in $controls) {
+            $names = [System.Text.StringBuilder]::new()
+            foreach ($control in $controls) {
                 $name = $control.Current.Name -replace '\s', ''
                 if ($Button -and $control.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $name -eq $expected) {
                     return $control
                 }
-                $name
+                [void]$names.Append($name)
             }
-            if (!$Button -and ($names -join '').Contains($expected)) { return }
+            if (!$Button -and $names.ToString().Contains($expected)) { return }
         }
         Start-Sleep -Milliseconds 500
     }
