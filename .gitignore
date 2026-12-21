@@ -1,0 +1,17 @@
+/.orca/
+/.agents/
+/.aws/
+/.codex/
+/target/
+/generated/
+/private/
+/models/
+*.duckdb*
+*.sqlite*
+.env*
+*.wav
+*.mp3
+*.m4a
+*.log
+node_modules/
+dist/

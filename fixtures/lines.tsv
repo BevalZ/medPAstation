@@ -1,0 +1,4 @@
+date	doc	revision	line_id	start_ms	end_ms	text
+2030-01-02	main	1	1	0	800	演示甲：稍后复核。
+2030-01-02	main	1	2	800	1600	演示甲：保留问题。
+2030-01-02	special-demo	1	1	0	900	演示乙：记录完成。
