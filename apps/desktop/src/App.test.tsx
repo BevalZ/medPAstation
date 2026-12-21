@@ -5,6 +5,8 @@ import { demoWorkspace } from "./mockWorkspace";
 import * as desktop from "./tauri";
 
 beforeEach(() => {
+  vi.spyOn(desktop, "saveSelection").mockResolvedValue(undefined);
+  vi.spyOn(desktop, "currentJob").mockResolvedValue(null);
   vi.spyOn(desktop, "loadDemoWorkspace").mockResolvedValue(demoWorkspace);
   vi.spyOn(desktop, "loadRuntimeStatus").mockResolvedValue({ mode: "mock", online: false, host: "tauri" });
 });
@@ -12,6 +14,39 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("desktop review shell", () => {
+  it("restores the persisted line and surfaces a failed save without pretending it succeeded", async () => {
+    vi.mocked(desktop.loadDemoWorkspace).mockResolvedValue({
+      ...demoWorkspace,
+      selection: { date: demoWorkspace.date, documentId: "main", revision: 1, lineId: 2 },
+    });
+    vi.mocked(desktop.saveSelection).mockRejectedValueOnce("StorageFull");
+    render(<App />);
+    expect(await screen.findByText("普通文档 · 第 2 行")).toBeTruthy();
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    expect((await screen.findByRole("alert")).textContent).toContain("磁盘空间不足");
+    fireEvent.click(screen.getByRole("button", { name: "重新保存" }));
+    await screen.findByText("位置已保存");
+    expect(desktop.saveSelection).toHaveBeenLastCalledWith({
+      date: demoWorkspace.date, documentId: "special-demo", revision: 1, lineId: 1,
+    });
+  });
+
+  it("shows interrupted jobs on restart and only retries on request", async () => {
+    vi.mocked(desktop.currentJob).mockResolvedValue({ id: 1, state: "Interrupted", parent: null });
+    const start = vi.spyOn(desktop, "runMockTranscription").mockResolvedValue({ id: 2, state: "Succeeded", parent: 1 });
+    render(<App />);
+    await screen.findByText("已中断");
+    expect(start).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "重试模拟转写" }));
+    await screen.findByText("模拟完成");
+    expect(start).toHaveBeenCalledWith("main", 1);
+  });
+
+  it("explains why a second instance cannot write", async () => {
+    vi.mocked(desktop.loadDemoWorkspace).mockRejectedValue("Busy");
+    render(<App />);
+    expect((await screen.findByRole("alert")).textContent).toContain("另一个窗口");
+  });
   it("switches same-day documents with keyboard and scopes the selected line", async () => {
     render(<App />);
     const main = await screen.findByRole("option", { name: /普通文档/ });

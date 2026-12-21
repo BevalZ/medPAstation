@@ -12,6 +12,17 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  desktop-lock:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo metadata --manifest-path apps/desktop/src-tauri/Cargo.toml --format-version 1 > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tauri-cargo-lock
+          path: apps/desktop/src-tauri/Cargo.lock
+
   verify:
     name: Verify Rust workspace
     runs-on: ubuntu-latest

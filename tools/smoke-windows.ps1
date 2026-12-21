@@ -43,10 +43,25 @@ try {
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
     Wait-ForControl 'mock-special-demo'
     Write-Host 'Mock IPC returned the selected document ID'
+    $worker = Get-CimInstance Win32_Process -Filter "ParentProcessId = $($app.Id)" |
+        Where-Object { $_.Name -eq 'medpastation-desktop.exe' }
+    if (!$worker) { throw 'Expected a managed mock worker' }
+    $child = Get-Process -Id $worker.ProcessId
     if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
         throw 'Desktop did not exit cleanly'
     }
-    Write-Host 'Desktop closed with exit code 0'
+    if (!$child.WaitForExit(5000)) { throw 'Worker outlived its owner' }
+    Write-Host 'Desktop closed with exit code 0 and the worker exited'
+    $app = Start-Process -FilePath $env:INSTALLED_DESKTOP -PassThru
+    Wait-ForControl '演示乙：记录完成。'
+    Wait-ForControl '已中断'
+    $retry = Wait-ForControl '重试模拟转写' -Button
+    $retry.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Wait-ForControl '模拟完成'
+    Write-Host 'Restart restored the selection and interrupted job, explicit retry succeeded'
+    if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000) -or $app.ExitCode -ne 0) {
+        throw 'Restarted desktop did not exit cleanly'
+    }
 } catch {
     $app.Refresh()
     if (!$app.HasExited) {
