@@ -80,3 +80,94 @@ jobs:
         with:
           name: ${{ matrix.archive }}
           path: ${{ matrix.archive }}
+
+  frontend:
+    name: Verify frontend
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Audit frontend dependencies
+        working-directory: apps/desktop
+        run: npm audit --audit-level=moderate
+      - name: Test desktop interactions
+        working-directory: apps/desktop
+        run: npm test
+      - name: Type-check and bundle frontend
+        working-directory: apps/desktop
+        run: npm run build
+
+  desktop-lock:
+    name: Resolve and lock Tauri dependencies
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Generate Tauri Cargo lockfile
+        run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Upload Tauri Cargo lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: tauri-cargo-lock
+          path: apps/desktop/src-tauri/Cargo.lock
+
+  desktop:
+    name: Build desktop shell (${{ matrix.os }})
+    needs: [verify, frontend, desktop-lock]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libxdo-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Download Tauri Cargo lockfile
+        uses: actions/download-artifact@v4
+        with:
+          name: tauri-cargo-lock
+          path: apps/desktop/src-tauri
+      - name: Test Tauri commands
+        run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Build desktop frontend
+        working-directory: apps/desktop
+        run: npm run build
+      - name: Build Tauri desktop executable
+        working-directory: apps/desktop
+        run: npx tauri build --ci
+      - name: Upload desktop build
+        uses: actions/upload-artifact@v4
+        with:
+          name: medPAstation-desktop-${{ matrix.os }}
+          path: |
+            apps/desktop/src-tauri/target/release/medpastation-desktop*
+            apps/desktop/src-tauri/target/release/bundle/**

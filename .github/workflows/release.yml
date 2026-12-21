@@ -13,43 +13,42 @@ permissions:
 
 jobs:
   package:
-    name: Package CLI (${{ matrix.os }})
+    name: Package desktop (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: ubuntu-latest
-            archive: medPAstation-cli-linux-x64.tar.gz
+            bundles: deb
           - os: windows-latest
-            archive: medPAstation-cli-windows-x64.zip
+            bundles: nsis
     steps:
       - name: Check out requested tag
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag }}
+      - name: Install Linux Tauri dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libxdo-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
-      - name: Build release CLI
-        run: cargo build --release --locked -p clinical-demo
-      - name: Package Linux CLI
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          mkdir -p package
-          cp target/release/clinical-demo package/medPAstation-demo
-          cp README.md LICENSE package/
-          tar -czf "${{ matrix.archive }}" -C package .
-      - name: Package Windows CLI
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force package | Out-Null
-          Copy-Item target/release/clinical-demo.exe package/medPAstation-demo.exe
-          Copy-Item README.md, LICENSE package/
-          Compress-Archive -Path package/* -DestinationPath "${{ matrix.archive }}"
-      - name: Upload packaged artifact
+      - name: Install frontend dependencies
+        working-directory: apps/desktop
+        run: npm ci
+      - name: Build Tauri desktop application
+        working-directory: apps/desktop
+        run: npx tauri build --ci --bundles ${{ matrix.bundles }}
+      - name: Upload desktop bundles
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.archive }}
-          path: ${{ matrix.archive }}
+          name: medPAstation-desktop-${{ matrix.os }}-${{ inputs.tag }}
+          path: apps/desktop/src-tauri/target/release/bundle/**
