@@ -186,8 +186,11 @@ jobs:
           $setup = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
           if ($setup.ExitCode -ne 0) { throw "NSIS exit code $($setup.ExitCode)" }
           $binary = Get-Item "$target/medpastation-desktop.exe" -ErrorAction Stop
-          if ((Get-FileHash $binary).Hash -ne (Get-FileHash desktop/medpastation-desktop.exe).Hash) {
-            throw 'Installed binary differs from the downloaded executable'
+          # Tauri stamps the bundle type into the embedded executable.
+          7z x $installer.FullName -opayload medpastation-desktop.exe -y
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read NSIS payload' }
+          if ((Get-FileHash $binary.FullName).Hash -ne (Get-FileHash payload/medpastation-desktop.exe).Hash) {
+            throw 'Installed binary differs from the NSIS payload'
           }
           "INSTALLED_DESKTOP=$($binary.FullName)" >> $env:GITHUB_ENV
       - name: Verify installed desktop without DSH
