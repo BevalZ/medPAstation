@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  verify:
+    name: Verify Rust workspace
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run locked workspace tests
+        run: cargo test --workspace --offline --locked
+      - name: Run synthetic CLI demo
+        run: |
+          cargo run --offline --locked -p clinical-demo > demo-output.txt
+          grep -F "main: 1 confirmed, 1 review" demo-output.txt
+          grep -F "special-demo: 1 confirmed, 0 review" demo-output.txt
+          grep -F "模拟内存快照恢复: Running -> Interrupted" demo-output.txt
+      - name: Upload demo output
+        uses: actions/upload-artifact@v4
+        with:
+          name: clinical-demo-output
+          path: demo-output.txt
+
+  package:
+    name: Package CLI (${{ matrix.os }})
+    needs: verify
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            archive: medPAstation-cli-linux-x64.tar.gz
+          - os: windows-latest
+            archive: medPAstation-cli-windows-x64.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build release CLI
+        run: cargo build --release --locked -p clinical-demo
+      - name: Package Linux CLI
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p package
+          cp target/release/clinical-demo package/medPAstation-demo
+          cp README.md LICENSE package/
+          tar -czf "${{ matrix.archive }}" -C package .
+      - name: Package Windows CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item target/release/clinical-demo.exe package/medPAstation-demo.exe
+          Copy-Item README.md, LICENSE package/
+          Compress-Archive -Path package/* -DestinationPath "${{ matrix.archive }}"
+      - name: Upload packaged CLI
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: ${{ matrix.archive }}

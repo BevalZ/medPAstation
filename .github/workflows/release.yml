@@ -1,0 +1,55 @@
+name: Package release artifacts
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing git tag to package
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package CLI (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            archive: medPAstation-cli-linux-x64.tar.gz
+          - os: windows-latest
+            archive: medPAstation-cli-windows-x64.zip
+    steps:
+      - name: Check out requested tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+      - name: Build release CLI
+        run: cargo build --release --locked -p clinical-demo
+      - name: Package Linux CLI
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir -p package
+          cp target/release/clinical-demo package/medPAstation-demo
+          cp README.md LICENSE package/
+          tar -czf "${{ matrix.archive }}" -C package .
+      - name: Package Windows CLI
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force package | Out-Null
+          Copy-Item target/release/clinical-demo.exe package/medPAstation-demo.exe
+          Copy-Item README.md, LICENSE package/
+          Compress-Archive -Path package/* -DestinationPath "${{ matrix.archive }}"
+      - name: Upload packaged artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.archive }}
+          path: ${{ matrix.archive }}
