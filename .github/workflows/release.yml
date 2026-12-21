@@ -44,6 +44,9 @@ jobs:
       - name: Install frontend dependencies
         working-directory: apps/desktop
         run: npm ci
+      - name: Generate Tauri app icons
+        working-directory: apps/desktop
+        run: npx tauri icon src-tauri/icons/icon.svg
       - name: Build Tauri desktop application
         working-directory: apps/desktop
         run: npx tauri build --ci --bundles ${{ matrix.bundles }}
