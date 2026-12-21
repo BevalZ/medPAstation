@@ -5,13 +5,11 @@ export type TranscriptLine = {
   startMs: number;
   endMs: number;
   text: string;
-  speaker: string;
 };
 
 export type DemoDocument = {
   id: DocumentId;
   label: string;
-  kind: "普通文档" | "特别录音";
   revision: number;
   lines: TranscriptLine[];
 };
@@ -25,6 +23,5 @@ export type DemoWorkspace = {
 export type RuntimeStatus = {
   mode: "mock";
   online: false;
-  webview2Ready: boolean;
-  host: "tauri" | "browser";
+  host: "tauri";
 };

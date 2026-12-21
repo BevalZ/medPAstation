@@ -49,7 +49,7 @@ jobs:
         run: npx tauri icon src-tauri/icons/icon.svg
       - name: Build Tauri desktop application
         working-directory: apps/desktop
-        run: npx tauri build --ci --bundles ${{ matrix.bundles }}
+        run: npx tauri build --ci --bundles ${{ matrix.bundles }} -- --locked
       - name: Upload desktop bundles
         uses: actions/upload-artifact@v4
         with:

@@ -107,30 +107,21 @@ jobs:
         working-directory: apps/desktop
         run: npm run build
 
-  desktop-lock:
-    name: Resolve and lock Tauri dependencies
-    needs: verify
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-      - name: Generate Tauri Cargo lockfile
-        run: cargo generate-lockfile --manifest-path apps/desktop/src-tauri/Cargo.toml
-      - name: Upload Tauri Cargo lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: tauri-cargo-lock
-          path: apps/desktop/src-tauri/Cargo.lock
-
   desktop:
     name: Build desktop shell (${{ matrix.os }})
-    needs: [verify, frontend, desktop-lock]
+    needs: [verify, frontend]
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            bundles: deb
+            binary: medpastation-desktop
+            installer: deb/*.deb
+          - os: windows-latest
+            bundles: nsis
+            binary: medpastation-desktop.exe
+            installer: nsis/*.exe
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out source
@@ -148,11 +139,6 @@ jobs:
           cache-dependency-path: apps/desktop/package-lock.json
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
-      - name: Download Tauri Cargo lockfile
-        uses: actions/download-artifact@v4
-        with:
-          name: tauri-cargo-lock
-          path: apps/desktop/src-tauri
       - name: Install frontend dependencies
         working-directory: apps/desktop
         run: npm ci
@@ -163,11 +149,37 @@ jobs:
         run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
       - name: Build Tauri desktop executable
         working-directory: apps/desktop
-        run: npx tauri build --ci
+        run: npx tauri build --ci --bundles ${{ matrix.bundles }} -- --locked
       - name: Upload desktop build
         uses: actions/upload-artifact@v4
         with:
           name: medPAstation-desktop-${{ matrix.os }}
+          if-no-files-found: error
           path: |
-            apps/desktop/src-tauri/target/release/medpastation-desktop*
-            apps/desktop/src-tauri/target/release/bundle/**
+            apps/desktop/src-tauri/target/release/${{ matrix.binary }}
+            apps/desktop/src-tauri/target/release/bundle/${{ matrix.installer }}
+
+  smoke-windows:
+    name: Test downloaded Windows desktop
+    runs-on: windows-latest
+    needs: desktop
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/smoke-windows.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: medPAstation-desktop-windows-latest
+          path: desktop
+      - name: Verify installer and run standalone desktop without DSH
+        shell: pwsh
+        run: |
+          $installer = Get-Item desktop/bundle/nsis/*.exe -ErrorAction Stop
+          if (!$installer) { throw 'Missing NSIS package' }
+          Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List
+          node tools/smoke-windows.mjs

@@ -1,4 +1,26 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+#[cfg(windows)]
+fn webview_error(version: Option<&str>) -> Option<&'static str> {
+    match version {
+        None | Some("" | "0.0.0.0") => Some(
+            "未检测到可用的 Microsoft Edge WebView2 Runtime。请重新运行 medPAstation 安装包，使用随附的离线安装器修复后再启动。",
+        ),
+        Some(_) => None,
+    }
+}
+
 fn main() {
+    #[cfg(windows)]
+    if let Some(message) = webview_error(tauri::webview_version().ok().as_deref()) {
+        use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
+        let wide = |s: &str| s.encode_utf16().chain([0]).collect::<Vec<_>>();
+        let title = wide("medPAstation");
+        let body = wide(message);
+        // Both buffers are NUL-terminated and live until the modal dialog closes.
+        unsafe { MessageBoxW(std::ptr::null_mut(), body.as_ptr(), title.as_ptr(), MB_ICONERROR) };
+        std::process::exit(1);
+    }
     medpastation_desktop_lib::run();
 }
 

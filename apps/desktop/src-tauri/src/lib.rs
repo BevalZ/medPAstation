@@ -1,85 +1,90 @@
 use serde::Serialize;
 
-#[derive(Clone, Serialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TranscriptLine {
     id: u64,
     start_ms: u64,
     end_ms: u64,
     text: String,
-    speaker: String,
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Serialize)]
 struct DemoDocument {
     id: String,
-    label: String,
-    kind: String,
+    label: &'static str,
     revision: u64,
     lines: Vec<TranscriptLine>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Serialize)]
 struct DemoWorkspace {
     date: String,
     documents: Vec<DemoDocument>,
-    source: String,
+    source: &'static str,
 }
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Serialize)]
 struct RuntimeStatus {
-    mode: String,
+    mode: &'static str,
     online: bool,
-    webview2_ready: bool,
-    host: String,
+    host: &'static str,
 }
 
 #[tauri::command]
-fn load_demo_workspace() -> DemoWorkspace {
-    DemoWorkspace {
-        date: "2030-01-02".into(),
-        source: "演示数据".into(),
-        documents: vec![
-            DemoDocument {
-                id: "main".into(),
-                label: "普通文档".into(),
-                kind: "普通文档".into(),
-                revision: 1,
-                lines: vec![
-                    TranscriptLine { id: 1, start_ms: 0, end_ms: 800, text: "演示甲：稍后复核。".into(), speaker: "医生".into() },
-                    TranscriptLine { id: 2, start_ms: 800, end_ms: 1600, text: "演示甲：保留问题。".into(), speaker: "医生".into() },
-                ],
-            },
-            DemoDocument {
-                id: "special-demo".into(),
-                label: "特别录音".into(),
-                kind: "特别录音".into(),
-                revision: 1,
-                lines: vec![TranscriptLine { id: 1, start_ms: 0, end_ms: 900, text: "演示乙：记录完成。".into(), speaker: "医生".into() }],
-            },
-        ],
-    }
+fn load_demo_workspace() -> Result<DemoWorkspace, &'static str> {
+    let fixture = clinical_demo::demo_documents().map_err(|_| "InvalidFixture")?;
+    let documents = fixture
+        .iter()
+        .zip(["普通文档", "特别录音"])
+        .map(|(document, label)| DemoDocument {
+            id: document.source().doc().into(),
+            label,
+            revision: document.source().revision(),
+            lines: document
+                .lines()
+                .iter()
+                .map(|line| TranscriptLine {
+                    id: line.id,
+                    start_ms: line.start_ms,
+                    end_ms: line.end_ms,
+                    text: line.text.clone(),
+                })
+                .collect(),
+        })
+        .collect();
+    Ok(DemoWorkspace {
+        date: fixture[0].source().date().into(),
+        source: "演示数据",
+        documents,
+    })
 }
 
 #[tauri::command]
 fn runtime_status() -> RuntimeStatus {
-    RuntimeStatus { mode: "mock".into(), online: false, webview2_ready: true, host: "tauri".into() }
+    RuntimeStatus {
+        mode: "mock",
+        online: false,
+        host: "tauri",
+    }
 }
 
 #[tauri::command]
-fn start_mock_transcription(document_id: String) -> Result<String, String> {
-    if document_id != "main" && document_id != "special-demo" {
-        return Err("InvalidDocument".into());
+async fn start_mock_transcription(document_id: String) -> Result<String, &'static str> {
+    let workspace = load_demo_workspace()?;
+    if !workspace.documents.iter().any(|doc| doc.id == document_id) {
+        return Err("InvalidDocument");
     }
     Ok(format!("mock-{document_id}"))
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![load_demo_workspace, runtime_status, start_mock_transcription])
+        .invoke_handler(tauri::generate_handler![
+            load_demo_workspace,
+            runtime_status,
+            start_mock_transcription
+        ])
         .run(tauri::generate_context!())
         .expect("error while running medPAstation desktop application");
 }
@@ -90,10 +95,13 @@ mod tests {
 
     #[test]
     fn same_line_number_is_scoped_to_each_demo_document() {
-        let workspace = load_demo_workspace();
+        let workspace = load_demo_workspace().unwrap();
+        assert_eq!(workspace.date, "2030-01-02");
         assert_eq!(workspace.documents.len(), 2);
-        assert_eq!(workspace.documents[0].lines[0].id, workspace.documents[1].lines[0].id);
-        assert_ne!(workspace.documents[0].lines[0].text, workspace.documents[1].lines[0].text);
+        let main = &workspace.documents[0];
+        let special = &workspace.documents[1];
+        assert_eq!(main.lines[0].id, special.lines[0].id);
+        assert_ne!(main.lines[0].text, special.lines[0].text);
     }
 
     #[test]
@@ -106,7 +114,12 @@ mod tests {
 
     #[test]
     fn mock_task_rejects_unknown_document_ids() {
-        assert!(start_mock_transcription("main".into()).is_ok());
-        assert_eq!(start_mock_transcription("other".into()), Err("InvalidDocument".into()));
+        tauri::async_runtime::block_on(async {
+            assert!(start_mock_transcription("main".into()).await.is_ok());
+            assert_eq!(
+                start_mock_transcription("other".into()).await,
+                Err("InvalidDocument")
+            );
+        });
     }
 }
