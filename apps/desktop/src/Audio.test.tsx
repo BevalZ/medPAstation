@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
+import { LinePlayer } from "./LinePlayer";
 import { demoWorkspace } from "./mockWorkspace";
 import * as desktop from "./tauri";
 
@@ -32,6 +33,24 @@ beforeEach(() => {
 });
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it("cancels pending playback before the output device is ready", async () => {
+  let ready!: () => void;
+  class SuspendedContext extends TestContext {
+    state = "suspended";
+    resume() { return new Promise<void>((resolve) => { ready = resolve; }); }
+  }
+  vi.stubGlobal("AudioContext", SuspendedContext);
+  const player = new LinePlayer(wav);
+  const update = vi.fn();
+  const pending = player.play(demoWorkspace.documents[0].lines[0], 0, update);
+  player.dispose();
+  ready();
+  await pending;
+  expect(stop).not.toHaveBeenCalled();
+  expect(start).not.toHaveBeenCalled();
+  expect(update).not.toHaveBeenCalled();
+});
 
 it("imports bytes without a path, plays only the second interval and stops on document switch", async () => {
   const upload = vi.spyOn(desktop, "importWav").mockResolvedValue(undefined);

@@ -14,7 +14,7 @@ function Start-IsolatedProcess([string]$FilePath, [string]$Arguments = '') {
     $info.Environment['WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS'] = '--disable-gpu --force-renderer-accessibility --disable-background-networking'
     foreach ($directory in @($info.WorkingDirectory, "$env:SystemRoot\System32", $env:SystemRoot)) {
         foreach ($tool in @('python.exe', 'python3.exe', 'py.exe', 'dsh.exe')) {
-            if (Test-Path (Join-Path $directory $tool)) { throw 'Unexpected development runtime' }
+            if (Test-Path (Join-Path $directory $tool)) { throw "Unexpected development runtime: $tool" }
         }
     }
     return [System.Diagnostics.Process]::Start($info)

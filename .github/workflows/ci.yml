@@ -191,6 +191,14 @@ jobs:
         with:
           name: medPAstation-desktop-windows-latest
           path: desktop
+      - name: Isolate the hosted runner's system Python launcher during installation and smoke tests
+        shell: pwsh
+        run: |
+          if ('${{ runner.environment }}' -ne 'github-hosted') { throw 'Requires a disposable hosted runner' }
+          $launcher = Join-Path $env:SystemRoot 'py.exe'
+          if (Test-Path $launcher) {
+            Move-Item $launcher (Join-Path $env:RUNNER_TEMP 'r05-python-launcher.exe')
+          }
       - name: Install the downloaded NSIS package with its offline runtime
         shell: pwsh
         run: |
@@ -213,3 +221,9 @@ jobs:
       - name: Verify installed desktop without DSH
         shell: pwsh
         run: ./tools/smoke-windows.ps1
+      - name: Restore the hosted runner's system Python launcher
+        if: always()
+        shell: pwsh
+        run: |
+          $launcher = Join-Path $env:RUNNER_TEMP 'r05-python-launcher.exe'
+          if (Test-Path $launcher) { Move-Item $launcher (Join-Path $env:SystemRoot 'py.exe') }
