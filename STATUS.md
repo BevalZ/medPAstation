@@ -1,8 +1,45 @@
 # 交接状态 · 2026-12-22
 
-## R03 桌面骨架
+## R04 本地持久化 · 已验收
 
-R03 已通过验收。Windows x64 可在无 DSH 的环境中启动，离线浏览同日两份合成文档，切换时隔离异步响应。下一步为 R04。公开仓库为 [BevalZ/medPAstation](https://github.com/BevalZ/medPAstation)，许可证为 MIT。构建、图标生成、依赖解析和打包均在 GitHub Actions 执行。
+目标为恢复上次选择、限制并发写入、持久化模拟任务并管理子进程。下一步为 R05。所有编译、依赖锁更新和打包均由 GitHub Actions 执行。以下记录对应提交 `2bd1bb7` 和 [Actions 50929631716](https://github.com/BevalZ/medPAstation/actions/runs/50929631716)。
+
+### 变更
+
+- [工作区存储](apps/desktop/src-tauri/src/store.rs) 在应用本地数据目录下创建 `demo-v1`。文件锁限制单写者，选择与任务日志共同提交。日志重放复用 R02 队列，失败写入撤回内存变更，损坏清单保留原件。格式见 [R04 契约](docs/03-contracts.md)。
+- [桌面界面](apps/desktop/src/App.tsx) 支持保存文档和行号，读取 [演示书签](fixtures/bookmark.json)，显示保存失败并提供重试。宿主只接收定位字段。使用 [任务面板](apps/desktop/src/TaskPanel.tsx) 查看当前文档的最后一项任务、取消或显式重试。
+- [模拟进程](apps/desktop/src-tauri/src/worker.rs) 使用内置程序的固定入口和受限管道协议。桌面退出时终止并回收子进程。重启时将运行中任务标为已中断，保留重试关系。
+- 测试依赖 jsdom 更新为 31.3.0，parse5 更新为 8.1.1，解决前端依赖审计阻塞。
+
+### 命令与验收
+
+- 7 个远程任务全部通过。`cargo test --workspace --offline --locked` 通过 14 项，CLI 的两份文档计数和中断恢复输出符合 R01/R02 基线。`npm test` 通过 11 项，`npm run build` 成功，`npm audit --audit-level=moderate` 报告 0 个漏洞。
+- 宿主 `cargo test --locked` 在 Linux 通过 9 项，在 Windows 通过 10 项。覆盖双开、重复提交、重启、过期或错误书签、残留暂存文件、损坏清单、迟到终态、日志容量及协议校验。通过注入 StorageFull 和 PermissionDenied 验证替换清单前失败的回滚。
+- [Windows x64 安装及重启](https://github.com/BevalZ/medPAstation/actions/runs/50929631716/job/157224005842) 在独立 runner 下载并静默安装 NSIS，校验安装后的程序与包内文件一致。切至特别录音并启动模拟任务，关窗后程序以 0 退出，子进程已退出。重开后恢复特别录音和已中断状态，手动重试成功。
+- 本机 Manjaro Linux x64 使用 `gh run download 50929631716` 下载两平台产物。Xvfb 隔离显示中分别运行独立程序和 DEB 解出的程序，验证中文目录、双开拦截、恢复第 2 行、强制终止主进程后子进程退出、重试、取消、成功状态恢复、只读目录下原清单保持完整。正常关闭退出码 0，强制终止为 SIGKILL。虚拟显示报告 DRI3 硬件加速不可用。通过系统文件选择器打开书签并重启，确认选择已恢复且书签字节一致。
+
+### 验收产物与 SHA-256
+
+[Windows x64](https://github.com/BevalZ/medPAstation/actions/runs/50929631716/artifacts/17493631698) · [Linux x64](https://github.com/BevalZ/medPAstation/actions/runs/50929631716/artifacts/17494051774)
+
+Windows 安装包经本机 `7z t` 校验 8 个文件通过，含离线 WebView2 安装器，SHA-256 与 Windows runner 一致。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| medPAstation_0.1.0_x64-setup.exe | `3a46526ac2252799af7f913efdc05b60fcbf2c204e8a01e054a01e58e29cb666` |
+| medpastation-desktop.exe | `71c1d49522596ded953c6fb5ca341921d7a53886af61bb939e40022f73f611af` |
+| medPAstation_0.1.0_amd64.deb | `c0b69a181cccd543de5100b496e8ab335921ab8f92544b453720922959cc8027` |
+| medpastation-desktop | `ea7ff1d85166019809eae7b1e24d7bbbffa7da31719e93d2614b4ddbee75d39e` |
+
+### 验证范围与下一步
+
+- 全程使用合成记录，界面标注「演示数据 / 模拟处理」。磁盘满采用故障注入。物理断电、Windows 强制杀进程、干净系统离线安装、实际音频、真实模型和旧库迁移尚未验证。Linux 直接运行解出的程序，未做系统级 DEB 安装。
+- 回滚时关闭桌面应用，备份 `demo-v1`，按 [README](README.md) 还原上次有效的目录副本。可使用 R03 验收产物或单独检出 `53cfe49` 回查旧版本。
+- 下一轮指令：先读 STATUS、AGENTS 与 docs/04，按 R05 先补合成 WAV 导入、原音不变、同行号跨文档隔离和当前范围预览测试，再接入回听与预览。在无密钥、无开发 Python、无 DSH 的干净 Windows 上验证。构建和打包继续只用 GitHub Actions，下载产物后验证。
+
+## R03 桌面骨架 · 历史验收
+
+R03 已通过验收。Windows x64 可在无 DSH 的环境中启动，离线浏览同日两份合成文档，切换时隔离异步响应。公开仓库为 [BevalZ/medPAstation](https://github.com/BevalZ/medPAstation)，许可证为 MIT。构建、图标生成、依赖解析和打包均在 GitHub Actions 执行。
 
 - [桌面前端](apps/desktop/src/App.tsx) 使用 React 和 TypeScript。方向键同步切换文档与焦点，点击行更新原话及毫秒区间。每次切换均创建独立视图状态，切回原文档也丢弃先前请求的成功及失败结果。原文相符、证据方向、医生确认分开显示。
 - [Tauri 宿主](apps/desktop/src-tauri/src/lib.rs) 只提供加载演示工作区、查询运行状态、发起模拟转写三个命令。桌面与 CLI 共用 [Rust 夹具解析](crates/clinical-demo/src/lib.rs)。宿主失败显示错误，空工作区显示暂无文档，前端测试夹具仅用于测试。
@@ -34,7 +71,6 @@ R03 已通过验收。Windows x64 可在无 DSH 的环境中启动，离线浏�
 - 界面始终标明「演示数据 / 模拟处理」。模拟转写仅返回编号。R02 快照在内存中，桌面选择退出后清空。真实音频、持久化、模型、旧库和外部分享尚未接入。缺 WebView2 的提示逻辑由 Windows 单元测试覆盖，未在移除运行时的实体机上验证弹窗。干净 Windows 离线验收安排在 R05。
 - 本次产物仅用于测试。签名、正式发行、模型供应商和历史库迁移由所有者另行决定。
 - 回滚可关闭样机，在 Windows 的「已安装的应用」中卸载 medPAstation。源码回查使用 R02 验收提交 `34c8626` 的独立检出。合成夹具随程序内置。
-- 下一轮指令：先读 STATUS、AGENTS 和 docs/04，按 R04 先补重启、重复、磁盘满、无权限、中断与回滚测试，再实现独立演示目录、单写者、原子清单、任务日志和受控文件与进程管理。构建和打包只在 GitHub Actions 执行，下载成品后验证退出无遗留 worker。
 
 ## R01 / R02 历史基线
 
