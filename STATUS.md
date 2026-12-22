@@ -11,6 +11,9 @@
 - 首次发布运行 [51102147626](https://github.com/BevalZ/medPAstation/actions/runs/51102147626) 的 Mac 验收通过，但 Windows UI 自动化一次性等待控件失败，汇总任务因此跳过发布。使用同一提交重试后，[运行 51108410173](https://github.com/BevalZ/medPAstation/actions/runs/51108410173) 全部通过，并成功将 Mac 附件追加到 `v0.1.0`。
 - 公开 Release [v0.1.0](https://github.com/BevalZ/medPAstation/releases/tag/v0.1.0) 现有 12 个附件，新增 `medPAstation_0.1.0_universal.dmg`（5,722,723 bytes）、`medPAstation-cli-macos-universal.tar.gz`（403,086 bytes）和 `SHA256SUMS-macOS`。从公开地址下载这三个文件后执行 `shasum -a 256 --check --strict SHA256SUMS-macOS`，两个包均返回 `OK`。Release API digest 分别为 DMG `a785a4a09f48f138a6cb113345780ad4fe5b64e3004f7c6d5c176d2252a91a75`，CLI `cb572028e14dccf249240bbd01bf955167509dea04f7560635efbbafa4e15b4b`。
 - Mac 包为未签名、未公证的演示发行包。当前 GitHub 托管 runner 是 Intel，已验证 Universal 中包含 `arm64` 和 `x86_64`，并在 Intel 上运行 `x86_64`。Apple Silicon 原生运行、签名、公证和干净 Mac 安装仍未验证。
+- 2026-12-23 完整远程验证 [CI 51115411781](https://github.com/BevalZ/medPAstation/actions/runs/51115411781) 通过全部 10 个任务。Windows 下载后验收确认初始文档预览、合成 WAV 未被修改，macOS 下载后验收确认 Intel CLI、worker 和桌面工作区初始化。
+- 从公开 Release 下载 12 个附件到临时目录后，主清单 SHA256SUMS 的 8 个文件全部返回 OK，SHA256SUMS-macOS 的 DMG 与 Universal CLI 也全部返回 OK。Linux 和 macOS CLI tar.gz、Windows ZIP、NSIS 安装器、DEB ar 结构、WAV PCM 格式均已检查。当前 Linux 验收机没有 dpkg-deb 和 macOS hdiutil，因此 DEB 元数据和 DMG 挂载以远程 Actions 验收结果为准。
+- 下载的 Linux CLI 直接运行，输出 main 为 1 confirmed / 1 review、special-demo 为 1 confirmed / 0 review，并显示 Running -> Interrupted。独立 CLI 不实现 `--demo-worker` 参数，worker 行为以远程桌面 smoke 任务为准。
 
 ## R05 后续 · 任务范围与离线验收工具
 
