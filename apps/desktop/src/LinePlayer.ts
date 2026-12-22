@@ -8,6 +8,7 @@ export class LinePlayer {
   private startedAt = 0;
   private offsetMs = 0;
   private frame = 0;
+  private generation = 0;
 
   constructor(bytes: number[]) {
     const samples = new DataView(Uint8Array.from(bytes).buffer, 44);
@@ -23,6 +24,7 @@ export class LinePlayer {
   }
 
   stop() {
+    this.generation++;
     cancelAnimationFrame(this.frame);
     const current = this.source;
     if (current) {
@@ -39,14 +41,20 @@ export class LinePlayer {
     if (startMs < line.startMs || startMs >= line.endMs || line.endMs > this.buffer.duration * 1000) {
       throw new Error("InvalidInterval");
     }
+    if (this.context.state !== "running") {
+      const request = this.generation;
+      try {
+        await this.context.resume();
+      } catch (error) {
+        if (request !== this.generation) return;
+        throw error;
+      }
+      if (request !== this.generation) return;
+    }
     const node = this.context.createBufferSource();
-    this.source = node;
     node.buffer = this.buffer;
     node.connect(this.context.destination);
     this.offsetMs = startMs;
-    this.startedAt = this.context.currentTime;
-    if (this.context.state !== "running") await this.context.resume();
-    if (this.source !== node) return;
     this.startedAt = this.context.currentTime;
     const tick = () => {
       if (this.source !== node) return;
@@ -62,6 +70,7 @@ export class LinePlayer {
     };
     // Schedule the end on the audio clock, independently of UI refresh and background throttling.
     node.start(0, startMs / 1000, (line.endMs - startMs) / 1000);
+    this.source = node;
     tick();
   }
 
