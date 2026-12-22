@@ -1,5 +1,26 @@
 # 交接状态 · 2026-12-22
 
+## R05 后续 · 任务范围与离线验收工具
+
+目标为阻止位置未保存时误操作其他文档的任务，核对模拟进程来源，并让干净 Windows 离线回听验收可以直接使用 Actions 下载包。先读本节，再看下方 R05 实测记录。
+
+### 变更与测试
+
+- [任务面板](apps/desktop/src/TaskPanel.tsx) 在位置保存后按完整选择恢复查询。日期、文档、修订或行号与已保存选择不符时，[宿主](apps/desktop/src-tauri/src/lib.rs) 会拒绝查询、启动、取消及重试。运行中任务只有在指定父编号吻合时才能复用显式重试。后台回收以原任务为准，允许用户切换文档或行。
+- [模拟进程](apps/desktop/src-tauri/src/worker.rs) 使用 [本项目的 v2 管道协议](docs/03-contracts.md)，请求和完成消息绑定任务号、日期、文档和修订。拒绝未知来源、旧版本、额外或重复字段、截断和超长消息。持久化格式兼容原 R05。
+- [先行用例](https://github.com/BevalZ/medPAstation/actions/runs/50972872799) 在旧实现上复现 7 项前端失败。更新后 `npm test` 通过 18 项，`npm audit --audit-level=moderate` 报告 0 个漏洞，`npm run build` 成功。远程 `cargo test --workspace --offline --locked` 通过 14 项，CLI 的两份预览及中断恢复基线通过。
+- 在 Manjaro Linux x64 通过 `gh run download 50976750655` 获取 [独立程序](https://github.com/BevalZ/medPAstation/actions/runs/50976750655/artifacts/17511989353)，SHA-256 为 `6b0a0e4a27d1157f359f822da2a91709283b6aca4a2cba2d882adf2d3df6c0c7`。直接运行 `--demo-worker` 管道入口。两份合法请求各返回一条与来源一致的完成消息，退出码 0。6 组错误输入及提前关闭管道均无输出，退出码 1。该次运行的 Windows 安装与重试成功，新增沙箱配置测试在路径比较处失败。
+
+- [Actions 50979468408](https://github.com/BevalZ/medPAstation/actions/runs/50979468408) 对应提交 `649a014`。修正路径断言后 7 个任务全部通过。宿主 `cargo test --locked` 在 Linux 通过 16 项、Windows 通过 17 项。[Windows 安装验收](https://github.com/BevalZ/medPAstation/actions/runs/50979468408/job/157387493859) 通过合成音导入、两篇预览、关窗回收、重启及重试。Windows PowerShell 5.1 验证了沙箱只读映射、特殊路径、环境预检、哈希和重启状态的正反例。
+
+### 离线验收包与下一步
+
+[Windows 沙箱验收包](https://github.com/BevalZ/medPAstation/actions/runs/50979468408/artifacts/17513643539) 内含同一次安装测试使用的 NSIS。Actions 记录的 ZIP SHA-256 为 `9547929669dc21e59cf4c829fdcdda69a810a93bcfe64a846f052fd7de690f43`，Windows 任务记录的 `setup.exe` SHA-256 为 `d40a554d392b3d30c1864cdc0ac3957e4a5e62f0e355f3adb3727f01f9a9b861`。
+
+- [沙箱启动器](tools/start-sandbox.ps1) 只读映射验收包的六个文件。[来宾脚本](tools/offline-check.ps1) 检查环境和 SHA-256，在来宾内安装并使用可写的合成音副本，分两次确认回听和重启。脚本验收与人工实听步骤见 [README](README.md)。
+- 当前开发环境为 Linux。干净 Windows 沙箱内的离线安装、音频输出及人工核对仍待执行。回退时关闭工作站并备份 `demo-v1`，可使用下方原 R05 完整程序。沙箱验收结束后关闭沙箱即可清除来宾数据。
+- 下一轮在启用了 Windows 沙箱的 x64 电脑完成 README 的离线验收并记录结果。原始启动包只含新项目合成数据。O02 等所有者另行提供已清理的旧接口、授权源码或带版本和期望输出的合成样例。当前模拟协议仅验证新项目的任务行为。
+
 ## R05 音频与预览 · 功能通过，待干净 Windows 离线验收
 
 本轮目标为合成 WAV 导入、按行回听、源文件保护及当前文档预览。提交 `82858f2` 的 [Actions 50953865213](https://github.com/BevalZ/medPAstation/actions/runs/50953865213) 全部 7 项任务通过。构建和打包均在 GitHub Actions 上完成。试用步骤见 [README](README.md)。

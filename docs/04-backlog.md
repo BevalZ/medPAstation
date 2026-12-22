@@ -19,6 +19,7 @@
 - [ ] **R05 音频与预览。** [验收记录](../STATUS.md) · [Actions 50953865213](https://github.com/BevalZ/medPAstation/actions/runs/50953865213)
   - [x] 导入配套合成 WAV，按行回听、暂停、定位和恢复，核验源文件哈希。显式标注演示转写，无模型时可浏览并仅预览当前文档。
   - [x] 在独立 Windows runner 安装下载的 NSIS，隔离密钥与开发工具搜索路径，验证导入、预览和重启。
+  - [x] 查询、启动、取消和重试核对已保存位置，模拟进程核对日期、文档和修订。Actions 生成 [Windows 沙箱离线验收包](https://github.com/BevalZ/medPAstation/actions/runs/50979468408/artifacts/17513643539)，Windows PowerShell 5.1 脚本测试通过。[操作步骤](../README.md#在-windows-沙箱中离线验收)
   - [ ] 在无密钥、无开发 Python、无 DSH 的干净 Windows 系统断网安装并回听，记录系统、安装器哈希和结果。
 
 ## M3 接回经授权的旧能力
