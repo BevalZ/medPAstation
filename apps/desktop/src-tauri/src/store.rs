@@ -311,7 +311,7 @@ impl Store {
         Ok(())
     }
 
-    fn current_document(&self, selection: &Selection) -> Result<&Document> {
+    pub(super) fn current_document(&self, selection: &Selection) -> Result<&Document> {
         if self.selection() != selection {
             return Err("InvalidSelection");
         }
@@ -373,6 +373,9 @@ impl Store {
             .find(|s| s.doc() == document).ok_or("InvalidDocument")?;
         if let Some(job) = latest_job(&self.queue, document) {
             if job.state == State::Running {
+                if parent.is_some() && parent != job.parent.map(JobId::number) {
+                    return Err("InvalidJob");
+                }
                 return Ok(job.id.number());
             }
         }

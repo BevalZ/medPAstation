@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DemoWorkspace, DocumentId, RuntimeStatus, Selection, Task } from "./types";
+import type { DemoWorkspace, RuntimeStatus, Selection, Task } from "./types";
 
 export async function loadDemoWorkspace() {
   return invoke<DemoWorkspace>("load_demo_workspace");
@@ -25,14 +25,14 @@ export function previewDocument(selection: Selection) {
   return invoke<{ confirmed: number; review: number }>("preview_document", { selection });
 }
 
-export async function runMockTranscription(documentId: DocumentId, parent: number | null) {
-  return invoke<Task>("start_mock_transcription", { documentId, parent });
+export async function runMockTranscription(selection: Selection, parent: number | null) {
+  return invoke<Task>("start_mock_transcription", { selection, parent });
 }
 
-export async function currentJob(documentId: DocumentId) {
-  return invoke<Task | null>("current_job", { documentId });
+export async function currentJob(selection: Selection) {
+  return invoke<Task | null>("current_job", { selection });
 }
 
-export async function cancelMockTranscription(documentId: DocumentId, id: number) {
-  return invoke<Task>("cancel_mock_transcription", { documentId, id });
+export async function cancelMockTranscription(selection: Selection, id: number) {
+  return invoke<Task>("cancel_mock_transcription", { selection, id });
 }

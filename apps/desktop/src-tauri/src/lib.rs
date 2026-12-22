@@ -16,7 +16,9 @@ struct Session {
 }
 
 impl Session {
-    fn current(&mut self, document: &str) -> Result<Option<Task>> {
+    fn current(&mut self, selection: &Selection) -> Result<Option<Task>> {
+        self.store.current_document(selection)?;
+        let document = &selection.document_id;
         if let Some(job) = self.store.latest(document) {
             self.poll(job.id)?;
         }
@@ -25,7 +27,7 @@ impl Session {
 
     fn poll(&mut self, id: usize) -> Result<()> {
         let outcome = match self.workers.get_mut(&id) {
-            Some(Ok(worker)) => worker.poll(id),
+            Some(Ok(worker)) => worker.poll(),
             Some(Err(_)) => Some(Outcome::Failed),
             None => return Ok(()),
         };
@@ -36,14 +38,15 @@ impl Session {
         Ok(())
     }
 
-    fn start(&mut self, document: &str, parent: Option<usize>) -> Result<Task> {
-        let id = self.store.start(document, parent)?;
-        self.workers.entry(id).or_insert_with(|| Worker::launch(id, document));
-        self.current(document)?.ok_or("InvalidJob")
+    fn start(&mut self, selection: &Selection, parent: Option<usize>) -> Result<Task> {
+        self.store.current_document(selection)?;
+        let id = self.store.start(&selection.document_id, parent)?;
+        self.workers.entry(id).or_insert_with(|| Worker::launch(id, selection));
+        self.current(selection)?.ok_or("InvalidJob")
     }
 
-    fn cancel(&mut self, document: &str, id: usize) -> Result<Task> {
-        let task = self.current(document)?.ok_or("InvalidJob")?;
+    fn cancel(&mut self, selection: &Selection, id: usize) -> Result<Task> {
+        let task = self.current(selection)?.ok_or("InvalidJob")?;
         if task.id != id {
             return Err("InvalidJob");
         }
@@ -51,7 +54,7 @@ impl Session {
             self.store.finish(id, Outcome::Cancelled)?;
             self.workers.remove(&id);
         }
-        self.store.latest(document).ok_or("InvalidJob")
+        self.store.latest(&selection.document_id).ok_or("InvalidJob")
     }
 }
 
@@ -198,24 +201,24 @@ fn preview_document(
 #[tauri::command]
 fn start_mock_transcription(
     desktop: tauri::State<'_, Desktop>,
-    document_id: String,
+    selection: Selection,
     parent: Option<usize>,
 ) -> Result<Task> {
-    desktop.with(|session| session.start(&document_id, parent))
+    desktop.with(|session| session.start(&selection, parent))
 }
 
 #[tauri::command]
-fn current_job(desktop: tauri::State<'_, Desktop>, document_id: String) -> Result<Option<Task>> {
-    desktop.with(|session| session.current(&document_id))
+fn current_job(desktop: tauri::State<'_, Desktop>, selection: Selection) -> Result<Option<Task>> {
+    desktop.with(|session| session.current(&selection))
 }
 
 #[tauri::command]
 fn cancel_mock_transcription(
     desktop: tauri::State<'_, Desktop>,
-    document_id: String,
+    selection: Selection,
     id: usize,
 ) -> Result<Task> {
-    desktop.with(|session| session.cancel(&document_id, id))
+    desktop.with(|session| session.cancel(&selection, id))
 }
 
 pub fn run() {

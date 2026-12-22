@@ -149,7 +149,15 @@ export function App() {
           <div className="panel-heading">
             <div><span className="section-kicker">转写时间轴</span><h2>{doc.label}</h2></div>
           </div>
-          <TaskPanel key={"task/" + sourceKey} documentId={doc.id} />
+          {saved ? (
+            <TaskPanel key={sourceKey + "/" + workspace.selection.lineId} selection={workspace.selection} />
+          ) : (
+            <div className="task-panel">
+              <div className="job-status" role="status">
+                {saving ? "位置保存后将同步任务" : "请重新保存位置后再操作任务"}
+              </div>
+            </div>
+          )}
           <AudioTimeline key={sourceKey} doc={doc} selection={workspace.selection} saved={saved} select={select} />
         </section>
         <aside className="review-panel panel">

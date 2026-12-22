@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { cancelMockTranscription, currentJob, runMockTranscription } from "./tauri";
-import type { DocumentId, Task } from "./types";
+import type { Selection, Task } from "./types";
 
 const labels = {
   Queued: "排队中", Running: "运行中", Succeeded: "模拟完成",
@@ -13,12 +13,13 @@ export function storageMessage(error: unknown) {
     case "StorageFull": return "磁盘空间不足，请释放空间后重试。";
     case "PermissionDenied": return "没有演示目录的读写权限，请检查权限后重试。";
     case "InvalidManifest": return "演示清单损坏或版本不兼容，已保留原文件。";
+    case "InvalidSelection": return "当前位置已变化，请重新选择文档或转写行。";
     case "JournalFull": return "演示日志已达容量上限。";
     default: return "请检查本地演示目录后重试。";
   }
 }
 
-export function TaskPanel({ documentId }: { documentId: DocumentId }) {
+export function TaskPanel({ selection }: { selection: Selection }) {
   const [task, setTask] = useState<Task | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(true);
@@ -29,7 +30,7 @@ export function TaskPanel({ documentId }: { documentId: DocumentId }) {
     let active = true;
     async function refresh() {
       try {
-        const result = await currentJob(documentId);
+        const result = await currentJob(selection);
         if (active) setTask(result);
       } catch (reason) {
         if (active) setError("读取任务失败。" + storageMessage(reason));
@@ -39,29 +40,29 @@ export function TaskPanel({ documentId }: { documentId: DocumentId }) {
     }
     void refresh();
     return () => { active = false; };
-  }, [documentId]);
+  }, [selection]);
 
   useEffect(() => {
     if (!running || pending || error) return;
     let active = true;
     const timer = window.setTimeout(async () => {
       try {
-        const result = await currentJob(documentId);
+        const result = await currentJob(selection);
         if (active) setTask(result);
       } catch (reason) {
         if (active) setError("同步任务失败。" + storageMessage(reason));
       }
     }, 500);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [documentId, task, running, pending, error]);
+  }, [selection, task, running, pending, error]);
 
   async function update() {
     setPending(true);
     try {
       let result: Task | null;
-      if (error) result = await currentJob(documentId);
-      else if (running && task) result = await cancelMockTranscription(documentId, task.id);
-      else result = await runMockTranscription(documentId, retry ? task.id : null);
+      if (error) result = await currentJob(selection);
+      else if (running && task) result = await cancelMockTranscription(selection, task.id);
+      else result = await runMockTranscription(selection, retry ? task.id : null);
       setTask(result);
       setError("");
     } catch (reason) {
@@ -80,7 +81,7 @@ export function TaskPanel({ documentId }: { documentId: DocumentId }) {
       <div className="job-status" role="status">
         <span className={error || task?.state === "Failed" ? "job-dot error" : "job-dot"} />
         <strong>{pending ? "正在同步" : task ? labels[task.state] : "空闲"}</strong>
-        {task && <span>mock-{documentId} #{task.id}{task.parent && " · 重试自 #" + task.parent}</span>}
+        {task && <span>mock-{selection.documentId} #{task.id}{task.parent && " · 重试自 #" + task.parent}</span>}
       </div>
       <button className="primary-button" onClick={update} disabled={pending}>
         {pending ? "同步中…" : action}

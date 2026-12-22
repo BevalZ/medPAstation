@@ -1,5 +1,6 @@
 //! Only the bundled executable can be spawned. Its input is a validated synthetic job.
-use crate::store::{Outcome, Result};
+use crate::store::{Outcome, Result, Selection};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::io::{self, BufRead, Read, Write};
 use std::process::{Child, Command, Stdio};
@@ -7,36 +8,88 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 const ARGUMENT: &str = "--demo-worker";
+const VERSION: u8 = 2;
+const MAX_FRAME: usize = 1024;
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Request {
     version: u8,
     job: usize,
+    date: String,
     document: String,
+    revision: u64,
+}
+
+impl Request {
+    fn new(job: usize, selection: &Selection) -> Self {
+        Self {
+            version: VERSION,
+            job,
+            date: selection.date.clone(),
+            document: selection.document_id.clone(),
+            revision: selection.revision,
+        }
+    }
 }
 
 fn valid_request(request: &Request) -> bool {
-    request.version == 1 && request.job > 0 && clinical_demo::demo_documents().is_ok_and(|docs| {
-        docs.iter().any(|doc| doc.source().doc() == request.document && !doc.lines().is_empty())
+    if request.version != VERSION || request.job == 0 {
+        return false;
+    }
+    clinical_demo::demo_documents().is_ok_and(|docs| {
+        docs.iter().any(|doc| {
+            let source = doc.source();
+            source.date() == request.date
+                && source.doc() == request.document
+                && source.revision() == request.revision
+                && doc.lines().iter().any(|line| !line.text.trim().is_empty())
+        })
     })
 }
 
-fn completion(job: usize) -> serde_json::Value {
-    serde_json::json!({"version": 1, "job": job, "sequence": 2, "event": "completed"})
+#[derive(Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+struct Completion {
+    version: u8,
+    job: usize,
+    date: String,
+    document: String,
+    revision: u64,
+    sequence: u8,
+    event: String,
 }
 
-fn valid_response(bytes: &[u8], job: usize) -> bool {
-    serde_json::from_slice::<serde_json::Value>(bytes).is_ok_and(|value| value == completion(job))
+fn completion(request: &Request) -> Completion {
+    Completion {
+        version: VERSION,
+        job: request.job,
+        date: request.date.clone(),
+        document: request.document.clone(),
+        revision: request.revision,
+        sequence: 2,
+        event: "completed".into(),
+    }
+}
+
+fn parse_frame<T: DeserializeOwned>(bytes: &[u8]) -> Option<T> {
+    let line = bytes.strip_suffix(b"\n")?;
+    if bytes.len() > MAX_FRAME || !line.starts_with(b"{") || line.contains(&b'\n') {
+        return None;
+    }
+    // Deserialize directly into a strict struct so duplicate fields cannot be overwritten.
+    serde_json::from_slice(line).ok()
+}
+
+fn valid_response(bytes: &[u8], request: &Request) -> bool {
+    parse_frame::<Completion>(bytes).is_some_and(|response| response == completion(request))
 }
 
 // The pipe stays open for the lifetime of the parent. EOF also covers an abrupt parent exit.
 fn run_child() -> io::Result<()> {
-    let mut input = io::stdin().lock().take(1024);
-    let mut line = String::new();
-    input.read_line(&mut line)?;
-    drop(input);
-    let request: Request = serde_json::from_str(&line)?;
+    let mut line = Vec::new();
+    io::stdin().lock().take(MAX_FRAME as u64).read_until(b'\n', &mut line)?;
+    let request: Request = parse_frame(&line).ok_or(io::ErrorKind::InvalidInput)?;
     if !valid_request(&request) {
         return Err(io::ErrorKind::InvalidInput.into());
     }
@@ -47,7 +100,11 @@ fn run_child() -> io::Result<()> {
     });
     // Simulate processing time without claiming any speech recognition or progress.
     match receiver.recv_timeout(Duration::from_secs(6)) {
-        Err(mpsc::RecvTimeoutError::Timeout) => writeln!(io::stdout(), "{}", completion(request.job)),
+        Err(mpsc::RecvTimeoutError::Timeout) => {
+            let mut output = io::stdout().lock();
+            serde_json::to_writer(&mut output, &completion(&request))?;
+            output.write_all(b"\n")
+        }
         _ => Err(io::ErrorKind::BrokenPipe.into()),
     }
 }
@@ -60,11 +117,16 @@ pub fn run_worker_if_requested() {
 
 pub struct Worker {
     child: Child,
+    request: Request,
     outcome: Option<Outcome>,
 }
 
 impl Worker {
-    pub fn launch(job: usize, document: &str) -> Result<Self> {
+    pub fn launch(job: usize, selection: &Selection) -> Result<Self> {
+        let request = Request::new(job, selection);
+        if !valid_request(&request) {
+            return Err("InvalidSelection");
+        }
         let exe = std::env::current_exe().map_err(|_| "WorkerUnavailable")?;
         let child = Command::new(exe)
             .arg(ARGUMENT)
@@ -72,22 +134,23 @@ impl Worker {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn().map_err(|_| "WorkerUnavailable")?;
-        let mut worker = Self { child, outcome: None };
-        let request = Request { version: 1, job, document: document.into() };
+        let mut worker = Self { child, request, outcome: None };
         let pipe = worker.child.stdin.as_mut().ok_or("WorkerUnavailable")?;
-        serde_json::to_writer(&mut *pipe, &request).map_err(|_| "WorkerUnavailable")?;
+        serde_json::to_writer(&mut *pipe, &worker.request).map_err(|_| "WorkerUnavailable")?;
         pipe.write_all(b"\n").map_err(|_| "WorkerUnavailable")?;
         Ok(worker)
     }
 
-    pub fn poll(&mut self, job: usize) -> Option<Outcome> {
+    pub fn poll(&mut self) -> Option<Outcome> {
         // Keep the verified outcome until the corresponding manifest commit succeeds.
         if self.outcome.is_none() {
             let mut bytes = Vec::new();
             let ok = match self.child.try_wait() {
                 Ok(None) => return None,
                 Ok(Some(status)) if status.success() => self.child.stdout.take().is_some_and(|pipe| {
-                    pipe.take(1024).read_to_end(&mut bytes).is_ok() && valid_response(&bytes, job)
+                    // Read one extra byte to distinguish an oversized frame from a valid prefix.
+                    pipe.take(MAX_FRAME as u64 + 1).read_to_end(&mut bytes).is_ok()
+                        && valid_response(&bytes, &self.request)
                 }),
                 _ => false,
             };
@@ -108,7 +171,6 @@ impl Drop for Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::store::Selection;
     use serde_json::json;
 
     fn selection() -> Selection {
@@ -170,6 +232,8 @@ mod tests {
             message.clone(),
             format!("{message}\n\n"),
             format!("{message}\n{message}\n"),
+            message.replacen('{', "{\"job\":4,", 1) + "\n",
+            "[2,3,\"2030-01-02\",\"main\",1,2,\"completed\"]\n".into(),
             format!("{message}{}\n", " ".repeat(1024)),
             format!("{message}\n{}", " ".repeat(1024)),
         ] {
@@ -195,5 +259,10 @@ mod tests {
         }
         let old = json!({"version": 1, "job": 3, "document": "main"});
         assert!(serde_json::from_value::<Request>(old).is_err());
+        let message = serde_json::to_string(&request).unwrap();
+        let repeated = message.replacen('{', "{\"revision\":2,", 1) + "\n";
+        assert!(parse_frame::<Request>(repeated.as_bytes()).is_none());
+        assert!(parse_frame::<Request>(message.as_bytes()).is_none());
+        assert!(parse_frame::<Request>(format!("{message}\n").as_bytes()).is_some());
     }
 }

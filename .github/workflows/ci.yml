@@ -181,6 +181,8 @@ jobs:
           sparse-checkout: |
             /tools/smoke-windows.ps1
             /tools/isolated-process.ps1
+            /tools/offline-check*.ps1
+            /tools/start-sandbox*.ps1
           sparse-checkout-cone-mode: false
           persist-credentials: false
       - uses: actions/download-artifact@v4
@@ -227,3 +229,28 @@ jobs:
         run: |
           $launcher = Join-Path $env:RUNNER_TEMP 'r05-python-launcher.exe'
           if (Test-Path $launcher) { Move-Item $launcher (Join-Path $env:SystemRoot 'py.exe') }
+      - name: Test offline verification scripts with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          ./tools/start-sandbox.test.ps1
+          ./tools/offline-check.test.ps1
+      - name: Prepare the offline Windows Sandbox check from the tested installer
+        shell: powershell
+        run: |
+          $payload = New-Item -ItemType Directory -Path 'offline/payload' -Force
+          Copy-Item tools/start-sandbox.ps1 offline/
+          Copy-Item tools/isolated-process.ps1, tools/offline-check.ps1, tones/main.wav, tones/special-demo.wav $payload.FullName
+          Copy-Item desktop/bundle/nsis/*.exe offline/payload/setup.exe
+          $hashes = @{}
+          foreach ($name in 'setup.exe', 'main.wav', 'special-demo.wav') {
+            $hashes[$name] = (Get-FileHash -LiteralPath (Join-Path $payload.FullName $name)).Hash
+          }
+          $hashes | ConvertTo-Json | Set-Content offline/payload/hashes.json -Encoding UTF8
+          ./offline/start-sandbox.ps1 -ConfigOnly | Out-Null
+          . ./offline/payload/offline-check.ps1
+          Assert-R05Hashes $payload.FullName (Get-Content offline/payload/hashes.json -Raw | ConvertFrom-Json)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medPAstation-windows-offline-check
+          path: offline/
+          if-no-files-found: error
