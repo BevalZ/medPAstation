@@ -188,7 +188,7 @@ jobs:
   macos:
     name: Build universal macOS desktop and CLI
     needs: [verify, frontend]
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
         with:
@@ -237,7 +237,7 @@ jobs:
   smoke-macos:
     name: Test downloaded macOS app and both architectures
     needs: macos
-    runs-on: macos-15
+    runs-on: macos-14
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
