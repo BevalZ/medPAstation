@@ -235,7 +235,7 @@ jobs:
             medPAstation-cli-macos-universal.tar.gz
 
   smoke-macos:
-    name: Test downloaded macOS app and both architectures
+    name: Test downloaded macOS universal app and Intel runtime
     needs: macos
     runs-on: macos-15-intel
     timeout-minutes: 10

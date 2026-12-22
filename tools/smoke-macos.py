@@ -76,12 +76,13 @@ def main():
         cli = root / 'medPAstation-demo'
         verify_slices(cli)
         verify_slices(desktop)
-        for architecture in ['arm64', 'x86_64']:
-            output = subprocess.check_output(['arch', '-' + architecture, cli], text=True, timeout=20)
-            if 'Running -> Interrupted' not in output:
-                raise RuntimeError('Unexpected CLI output')
-            check_worker(desktop, architecture)
-            print(architecture, 'CLI and application worker passed')
+        # GitHub's macos-15-intel runner cannot execute the arm64 slice.
+        # lipo verifies both slices above, then run runtime checks natively.
+        output = subprocess.check_output(['arch', '-x86_64', cli], text=True, timeout=20)
+        if 'Running -> Interrupted' not in output:
+            raise RuntimeError('Unexpected CLI output')
+        check_worker(desktop, 'x86_64')
+        print('x86_64 CLI and application worker passed')
         check_desktop(desktop)
         print('macOS desktop initialized the demo workspace')
 

@@ -1,5 +1,14 @@
 # 交接状态 · 2026-12-22
 
+## macOS Universal 发布跟进
+
+- 目标是为 Apple Silicon（M 系列）和 Intel Mac 提供 GitHub Actions 构建的 Universal DMG 与 CLI，并把 Mac 附件添加到公开 Release。
+- 最新提交 6f2e30e 的 macOS 打包成功，lipo 已检查 CLI 与 app 同时包含 arm64、x86_64。下载后验收因 Intel runner 尝试用 arch -arm64 执行而失败。已将运行时验收调整为 Intel 原生 x86_64，并保留双架构切片检查。
+- 之前失败运行：[Actions 51083481783](https://github.com/BevalZ/medPAstation/actions/runs/51083481783)。DMG 校验、挂载和复制 app 成功，失败点为 Intel runner 不支持执行 arm64。尚未有 Apple Silicon 原生运行结果。
+- Release v0.1.0 目前有九个 Windows/Linux/合成音附件，没有 macOS 附件。Mac universal 打包已存在于当前 main，但 v0.1.0 标签仍指向较早提交 45a4395。发布工作流需要在 Actions 中以准确的构建提交打包，并将 Mac 文件追加到现有 Release，不能用旧标签源码声称构建出这些 Mac 包。
+- 已在 [Package release artifacts](.github/workflows/release.yml) 加入 `publish_macos_to_existing` 模式。它使用手动运行所选提交的 CI 产物，只追加 Universal DMG、Universal CLI 和 `SHA256SUMS-macOS` 到已有 Release。文档已说明该路径。
+- 下一步验证 workflow 语法并推送，等待完整主分支 CI 成功；随后用 `v0.1.0` 与 `publish_macos_to_existing` 在 Actions 远程构建并发布。核验公开下载和哈希后，记录未验证的 Apple Silicon 原生运行、签名与公证状态。
+
 ## R05 后续 · 任务范围与离线验收工具
 
 目标为阻止位置未保存时误操作其他文档的任务，核对模拟进程来源，并让干净 Windows 离线回听验收可以直接使用 Actions 下载包。先读本节，再看下方 R05 实测记录。

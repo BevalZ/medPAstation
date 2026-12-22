@@ -11,6 +11,10 @@ on:
         description: Publish the verified assets to GitHub Releases for this existing tag
         type: boolean
         default: false
+      publish_macos_to_existing:
+        description: Append only the macOS Universal files built from this workflow's selected ref to an existing release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,14 +32,14 @@ jobs:
         run: |
           if [[ -n "$TAG" ]]; then
             git check-ref-format "refs/tags/$TAG"
-          elif [[ "$PUBLISH" == true ]]; then
+          elif [[ "$PUBLISH" == true || "${{ inputs.publish_macos_to_existing }}" == true ]]; then
             echo 'An existing tag is required for publication.' >&2
             exit 1
           fi
       - id: source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          ref: ${{ inputs.publish_macos_to_existing && github.sha || (inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha) }}
           persist-credentials: false
 
   build:
@@ -45,7 +49,7 @@ jobs:
       source_sha: ${{ needs.resolve.outputs.sha }}
 
   publish:
-    if: inputs.publish && inputs.tag != ''
+    if: (inputs.publish || inputs.publish_macos_to_existing) && inputs.tag != ''
     needs: [resolve, build]
     permissions:
       contents: write
@@ -53,13 +57,14 @@ jobs:
     concurrency: release-${{ inputs.tag }}
     steps:
       - name: Recheck the existing tag after packaging
+        if: ${{ !inputs.publish_macos_to_existing }}
         uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ inputs.tag }}
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          pattern: 'medPAstation-@(cli-*|desktop-*|demo-wav|checksums)'
+          pattern: ${{ inputs.publish_macos_to_existing && 'medPAstation-desktop-macos-universal' || 'medPAstation-@(cli-*|desktop-*|demo-wav|checksums)' }}
           merge-multiple: true
           path: ${{ runner.temp }}/assets
       - name: Publish only the verified files from this run
@@ -69,10 +74,25 @@ jobs:
           EXPECTED_SHA: ${{ needs.resolve.outputs.sha }}
         shell: bash
         run: |
-          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          if [[ "${{ inputs.publish_macos_to_existing }}" != true ]]; then
+            test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          else
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null
+          fi
           cd "$RUNNER_TEMP/assets"
-          mv bundle/deb/*.deb bundle/nsis/*.exe .
-          sha256sum --check --strict SHA256SUMS
-          mapfile -t assets < <(cut -c 67- SHA256SUMS)
-          gh release create --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
-            -- "$TAG" SHA256SUMS "${assets[@]}"
+          if [[ "${{ inputs.publish_macos_to_existing }}" == true ]]; then
+            shopt -s nullglob
+            dmg=(medPAstation_*_universal.dmg)
+            test "${#dmg[@]}" -eq 1
+            test -f medPAstation-cli-macos-universal.tar.gz
+            shasum -a 256 "${dmg[0]}" medPAstation-cli-macos-universal.tar.gz > SHA256SUMS-macOS
+            shasum -a 256 --check --strict SHA256SUMS-macOS
+            gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+              SHA256SUMS-macOS "${dmg[0]}" medPAstation-cli-macos-universal.tar.gz
+          else
+            mv bundle/deb/*.deb bundle/nsis/*.exe .
+            sha256sum --check --strict SHA256SUMS
+            mapfile -t assets < <(cut -c 67- SHA256SUMS)
+            gh release create --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+              -- "$TAG" SHA256SUMS "${assets[@]}"
+          fi
