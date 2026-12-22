@@ -7,7 +7,10 @@
 - 之前失败运行：[Actions 51083481783](https://github.com/BevalZ/medPAstation/actions/runs/51083481783)。DMG 校验、挂载和复制 app 成功，失败点为 Intel runner 不支持执行 arm64。尚未有 Apple Silicon 原生运行结果。
 - Release v0.1.0 目前有九个 Windows/Linux/合成音附件，没有 macOS 附件。Mac universal 打包已存在于当前 main，但 v0.1.0 标签仍指向较早提交 45a4395。发布工作流需要在 Actions 中以准确的构建提交打包，并将 Mac 文件追加到现有 Release，不能用旧标签源码声称构建出这些 Mac 包。
 - 已在 [Package release artifacts](.github/workflows/release.yml) 加入 `publish_macos_to_existing` 模式。它使用手动运行所选提交的 CI 产物，只追加 Universal DMG、Universal CLI 和 `SHA256SUMS-macOS` 到已有 Release。文档已说明该路径。
-- 下一步验证 workflow 语法并推送，等待完整主分支 CI 成功；随后用 `v0.1.0` 与 `publish_macos_to_existing` 在 Actions 远程构建并发布。核验公开下载和哈希后，记录未验证的 Apple Silicon 原生运行、签名与公证状态。
+- 主分支提交 `55491f4` 的完整 CI [运行 51097543116](https://github.com/BevalZ/medPAstation/actions/runs/51097543116) 已通过。Rust、前端、Linux、Windows、macOS Universal 打包，Windows 安装验收，macOS DMG 校验、Universal 切片检查、Intel 原生 CLI/worker/桌面启动验收，以及总 SHA-256 清单均通过。
+- 首次发布运行 [51102147626](https://github.com/BevalZ/medPAstation/actions/runs/51102147626) 的 Mac 验收通过，但 Windows UI 自动化一次性等待控件失败，汇总任务因此跳过发布。使用同一提交重试后，[运行 51108410173](https://github.com/BevalZ/medPAstation/actions/runs/51108410173) 全部通过，并成功将 Mac 附件追加到 `v0.1.0`。
+- 公开 Release [v0.1.0](https://github.com/BevalZ/medPAstation/releases/tag/v0.1.0) 现有 12 个附件，新增 `medPAstation_0.1.0_universal.dmg`（5,722,723 bytes）、`medPAstation-cli-macos-universal.tar.gz`（403,086 bytes）和 `SHA256SUMS-macOS`。从公开地址下载这三个文件后执行 `shasum -a 256 --check --strict SHA256SUMS-macOS`，两个包均返回 `OK`。Release API digest 分别为 DMG `a785a4a09f48f138a6cb113345780ad4fe5b64e3004f7c6d5c176d2252a91a75`，CLI `cb572028e14dccf249240bbd01bf955167509dea04f7560635efbbafa4e15b4b`。
+- Mac 包为未签名、未公证的演示发行包。当前 GitHub 托管 runner 是 Intel，已验证 Universal 中包含 `arm64` 和 `x86_64`，并在 Intel 上运行 `x86_64`。Apple Silicon 原生运行、签名、公证和干净 Mac 安装仍未验证。
 
 ## R05 后续 · 任务范围与离线验收工具
 
