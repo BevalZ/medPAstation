@@ -47,6 +47,8 @@ jobs:
       - name: Generate Tauri app icons
         working-directory: apps/desktop
         run: npx tauri icon src-tauri/icons/icon.svg
+      - name: Generate synthetic audio fixtures
+        run: python tools/make_wav.py
       - name: Build Tauri desktop application
         working-directory: apps/desktop
         run: npx tauri build --ci --bundles ${{ matrix.bundles }} -- --locked

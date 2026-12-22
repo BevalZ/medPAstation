@@ -39,6 +39,13 @@ jobs:
         with:
           name: clinical-demo-output
           path: demo-output.txt
+      - name: Generate synthetic audio fixtures
+        run: python3 tools/make_wav.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medPAstation-demo-wav
+          path: generated/*.wav
+          if-no-files-found: error
 
   package:
     name: Package CLI (${{ matrix.os }})
@@ -145,6 +152,10 @@ jobs:
       - name: Generate Tauri app icons
         working-directory: apps/desktop
         run: npx tauri icon src-tauri/icons/icon.svg
+      - uses: actions/download-artifact@v4
+        with:
+          name: medPAstation-demo-wav
+          path: generated
       - name: Test Tauri commands
         run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
       - name: Build Tauri desktop executable
@@ -167,8 +178,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools/smoke-windows.ps1
+          sparse-checkout: |
+            /tools/smoke-windows.ps1
+            /tools/isolated-process.ps1
           sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: medPAstation-demo-wav
+          path: tones
       - uses: actions/download-artifact@v4
         with:
           name: medPAstation-desktop-windows-latest
@@ -180,7 +198,9 @@ jobs:
           if (!$installer) { throw 'Missing NSIS package' }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Format-List
           $target = Join-Path $env:RUNNER_TEMP 'medPAstation'
-          $setup = Start-Process -FilePath $installer.FullName -ArgumentList "/S /D=$target" -Wait -PassThru
+          . ./tools/isolated-process.ps1
+          $setup = Start-IsolatedProcess $installer.FullName "/S /D=$target"
+          if (!$setup.WaitForExit(240000)) { throw 'NSIS timed out' }
           if ($setup.ExitCode -ne 0) { throw "NSIS exit code $($setup.ExitCode)" }
           $binary = Get-Item "$target/medpastation-desktop.exe" -ErrorAction Stop
           # Tauri stamps the bundle type into the embedded executable.

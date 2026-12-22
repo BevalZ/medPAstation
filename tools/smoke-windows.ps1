@@ -1,5 +1,6 @@
 # Exercise the installed build via Windows UI Automation, with no developer tools enabled.
 $ErrorActionPreference = 'Stop'
+. "$PSScriptRoot/isolated-process.ps1"
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Windows.Forms
@@ -29,15 +30,30 @@ function Wait-ForControl([string]$label, [switch]$Button) {
     throw 'Expected control did not appear'
 }
 
-$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS = '--disable-gpu --force-renderer-accessibility'
-$app = Start-Process -FilePath $env:INSTALLED_DESKTOP -PassThru
+$app = Start-IsolatedProcess $env:INSTALLED_DESKTOP
 try {
     Wait-ForControl '演示甲：稍后复核。'
     Write-Host 'Installed application loaded its initial document'
+    $preview = Wait-ForControl '导出预览' -Button
+    $preview.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Wait-ForControl '待核对 1 条'
+    $tone = (Get-Item 'tones/main.wav').FullName
+    $before = (Get-FileHash $tone).Hash
+    $choose = Wait-ForControl '导入合成 WAV' -Button
+    $choose.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Start-Sleep -Seconds 2
+    [System.Windows.Forms.SendKeys]::SendWait($tone + '{ENTER}')
+    Wait-ForControl '回听本行'
+    if ((Get-FileHash $tone).Hash -ne $before) { throw 'Original WAV changed' }
+    Write-Host 'Synthetic WAV imported unchanged, preview available without a model'
     $button = Wait-ForControl '运行模拟转写' -Button
     $button.SetFocus()
     [System.Windows.Forms.SendKeys]::SendWait('{DOWN}')
     Wait-ForControl '演示乙：记录完成。'
+    Wait-ForControl '尚未导入'
+    $preview = Wait-ForControl '导出预览' -Button
+    $preview.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Wait-ForControl '待核对 0 条'
     Write-Host 'Keyboard navigation updated the quote'
     $button = Wait-ForControl '运行模拟转写' -Button
     $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
@@ -52,7 +68,7 @@ try {
     }
     if (!$child.WaitForExit(5000)) { throw 'Worker outlived its owner' }
     Write-Host 'Desktop closed with exit code 0 and the worker exited'
-    $app = Start-Process -FilePath $env:INSTALLED_DESKTOP -PassThru
+    $app = Start-IsolatedProcess $env:INSTALLED_DESKTOP
     Wait-ForControl '演示乙：记录完成。'
     Wait-ForControl '已中断'
     $retry = Wait-ForControl '重试模拟转写' -Button

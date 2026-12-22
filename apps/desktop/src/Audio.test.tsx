@@ -1,0 +1,92 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { App } from "./App";
+import { demoWorkspace } from "./mockWorkspace";
+import * as desktop from "./tauri";
+
+const start = vi.fn();
+const stop = vi.fn();
+let clock = 0;
+const wav = Array.from(new Uint8Array(64044));
+
+class TestContext {
+  destination = {};
+  state = "running";
+  get currentTime() { return clock; }
+  createBuffer() { return { getChannelData: () => new Float32Array(32000), duration: 2 }; }
+  createBufferSource() { return { connect: vi.fn(), start, stop, disconnect: vi.fn() }; }
+  async resume() {}
+  async close() {}
+}
+
+beforeEach(() => {
+  clock = 0;
+  start.mockClear();
+  stop.mockClear();
+  vi.stubGlobal("AudioContext", TestContext);
+  vi.spyOn(desktop, "loadDemoWorkspace").mockResolvedValue(demoWorkspace);
+  vi.spyOn(desktop, "loadRuntimeStatus").mockResolvedValue({ mode: "mock", online: false, host: "tauri" });
+  vi.spyOn(desktop, "currentJob").mockResolvedValue(null);
+  vi.spyOn(desktop, "saveSelection").mockResolvedValue(undefined);
+  vi.spyOn(desktop, "loadAudio").mockResolvedValue(null);
+});
+
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+it("imports bytes without a path, plays only the second interval and stops on document switch", async () => {
+  const upload = vi.spyOn(desktop, "importWav").mockResolvedValue(undefined);
+  render(<App />);
+  const input = await screen.findByLabelText("选择合成 WAV");
+  const file = new File([new Uint8Array(wav)], "private.wav");
+  fireEvent.change(input, { target: { files: [file] } });
+  await screen.findByRole("button", { name: "回听本行" });
+  expect(upload).toHaveBeenCalledWith(demoWorkspace.selection, wav);
+  fireEvent.click(screen.getByRole("button", { name: /第 2 行/ }));
+  await waitFor(() => expect(start).toHaveBeenCalledWith(0, 0.8, 0.8));
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  expect(stop).toHaveBeenCalled();
+  await screen.findByText(/尚未导入/);
+  expect(screen.queryByRole("button", { name: "回听本行" })).toBeNull();
+  expect(screen.queryByText(/private/)).toBeNull();
+});
+
+it("pauses, seeks and resumes within the selected line", async () => {
+  vi.mocked(desktop.loadAudio).mockResolvedValue(wav);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "回听本行" }));
+  await waitFor(() => expect(start).toHaveBeenCalledWith(0, 0, 0.8));
+  clock = 0.2;
+  fireEvent.click(screen.getByRole("button", { name: "暂停" }));
+  expect(stop).toHaveBeenCalled();
+  fireEvent.change(screen.getByRole("slider"), { target: { value: "500" } });
+  fireEvent.click(screen.getByRole("button", { name: "继续回听" }));
+  await waitFor(() => expect(start).toHaveBeenLastCalledWith(0, 0.5, 0.3));
+});
+
+it("discards an old audio load and a delayed preview after switching documents", async () => {
+  let finish!: (value: number[]) => void;
+  let preview!: (value: { confirmed: number; review: number }) => void;
+  vi.mocked(desktop.loadAudio).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+  vi.spyOn(desktop, "previewDocument").mockReturnValueOnce(new Promise((resolve) => { preview = resolve; }))
+    .mockResolvedValue({ confirmed: 1, review: 0 });
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "导出预览" }));
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  await act(async () => { finish(wav); preview({ confirmed: 1, review: 1 }); });
+  expect(screen.queryByRole("button", { name: "回听本行" })).toBeNull();
+  expect(screen.queryByText(/待核对 1 条/)).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "导出预览" }));
+  await screen.findByText(/待核对 0 条/);
+  expect(desktop.previewDocument).toHaveBeenLastCalledWith({ ...demoWorkspace.selection, documentId: "special-demo" });
+});
+
+it("keeps the transcript available after a rejected import", async () => {
+  vi.spyOn(desktop, "importWav").mockRejectedValue("InvalidWav");
+  render(<App />);
+  const input = await screen.findByLabelText("选择合成 WAV");
+  const file = new File([new Uint8Array(wav)], "wrong.wav");
+  fireEvent.change(input, { target: { files: [file] } });
+  expect((await screen.findByRole("alert")).textContent).toContain("合成 WAV");
+  expect(screen.getByText("普通文档 · 第 1 行")).toBeTruthy();
+  expect(screen.queryByRole("slider")).toBeNull();
+});

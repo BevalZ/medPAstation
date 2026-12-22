@@ -127,3 +127,71 @@ fn journal_limit_reserves_room_for_terminal_events_and_recovery() {
     drop(store);
     assert_eq!(dir.open().latest("main").unwrap().state, "Cancelled");
 }
+
+const MAIN: &[u8] = include_bytes!("../../../../generated/main.wav");
+const SPECIAL: &[u8] = include_bytes!("../../../../generated/special-demo.wav");
+
+#[test]
+fn imported_wav_is_immutable_idempotent_and_scoped_after_restart() {
+    let dir = Sandbox::new();
+    let mut store = dir.open();
+    let main = store.selection().clone();
+    let special = Selection { document_id: "special-demo".into(), ..main.clone() };
+    let original = MAIN.to_vec();
+    let manifest = dir.0.join("manifest.json");
+    assert_eq!(store.audio(&main), Ok(None));
+    assert_eq!(store.import_wav(&main, &original), Ok(()));
+    let committed = fs::read(&manifest).unwrap();
+    assert_eq!(store.import_wav(&main, &original), Ok(()));
+    assert_eq!(fs::read(&manifest).unwrap(), committed);
+    assert_eq!(original, MAIN);
+    assert_eq!(store.audio(&main), Ok(Some(MAIN)));
+    store.select(special.clone()).unwrap();
+    assert_eq!(store.audio(&special), Ok(None));
+    assert_eq!(store.audio(&main), Err("InvalidSelection"));
+    assert_eq!(store.import_wav(&special, MAIN), Err("InvalidWav"));
+    store.import_wav(&special, SPECIAL).unwrap();
+    drop(store);
+    let mut store = dir.open();
+    assert_eq!(store.audio(&special), Ok(Some(SPECIAL)));
+    store.select(bookmark()).unwrap();
+    assert_eq!(store.audio(&bookmark()), Ok(Some(MAIN)));
+}
+
+#[test]
+fn invalid_or_failed_import_leaves_the_old_workspace_intact() {
+    let dir = Sandbox::new();
+    let mut store = dir.open();
+    let main = store.selection().clone();
+    let path = dir.0.join("manifest.json");
+    let original = fs::read(&path).unwrap();
+    let mut altered = MAIN.to_vec();
+    altered[50] ^= 1;
+    for invalid in [&MAIN[..40], &altered, SPECIAL] {
+        assert_eq!(store.import_wav(&main, invalid), Err("InvalidWav"));
+    }
+    let stale = Selection { revision: 2, ..main.clone() };
+    assert_eq!(store.import_wav(&stale, MAIN), Err("InvalidSelection"));
+    store.fail_before_commit = Some(io::ErrorKind::StorageFull);
+    assert_eq!(store.import_wav(&main, MAIN), Err("StorageFull"));
+    assert_eq!(store.audio(&main), Ok(None));
+    assert_eq!(fs::read(path).unwrap(), original);
+    drop(store);
+    assert_eq!(dir.open().audio(&main), Ok(None));
+}
+
+#[test]
+fn preview_requires_the_current_scope_and_serializes_only_counts() {
+    let dir = Sandbox::new();
+    let mut store = dir.open();
+    let main = store.selection().clone();
+    let special = Selection { document_id: "special-demo".into(), ..main.clone() };
+    assert_eq!(serde_json::to_value(store.preview(&main).unwrap()).unwrap(),
+        serde_json::json!({"confirmed": 1, "review": 1}));
+    assert!(store.preview(&special).is_err());
+    assert!(store.preview(&Selection { revision: 2, ..main.clone() }).is_err());
+    store.select(special.clone()).unwrap();
+    assert!(store.preview(&main).is_err());
+    assert_eq!(serde_json::to_value(store.preview(&special).unwrap()).unwrap(),
+        serde_json::json!({"confirmed": 1, "review": 0}));
+}
