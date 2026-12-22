@@ -30,18 +30,29 @@ function Wait-ForControl([string]$label, [switch]$Button) {
     throw 'Expected control did not appear'
 }
 
+# Expandable buttons in WebView2 can expose ExpandCollapse instead of Invoke.
+function Press-Button([string]$label) {
+    $button = Wait-ForControl $label -Button
+    $button.SetFocus()
+    [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+}
+
 $app = Start-IsolatedProcess $env:INSTALLED_DESKTOP
 try {
     Wait-ForControl '演示甲：稍后复核。'
     Write-Host 'Installed application loaded its initial document'
-    $preview = Wait-ForControl '导出预览' -Button
-    $preview.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Press-Button '导出预览'
     Wait-ForControl '待核对 1 条'
+    Write-Host 'Verified current document preview'
     $tone = (Get-Item 'tones/main.wav').FullName
     $before = (Get-FileHash $tone).Hash
-    $choose = Wait-ForControl '导入合成 WAV' -Button
-    $choose.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-    Start-Sleep -Seconds 2
+    Press-Button '导入合成 WAV'
+    for ($attempt = 0; $attempt -lt 60; $attempt++) {
+        Start-Sleep -Milliseconds 250
+        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
+        if ($focused.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) { break }
+    }
+    if ($attempt -eq 60) { throw 'File picker did not receive keyboard focus' }
     [System.Windows.Forms.SendKeys]::SendWait($tone + '{ENTER}')
     Wait-ForControl '回听本行'
     if ((Get-FileHash $tone).Hash -ne $before) { throw 'Original WAV changed' }
@@ -51,8 +62,7 @@ try {
     [System.Windows.Forms.SendKeys]::SendWait('{DOWN}')
     Wait-ForControl '演示乙：记录完成。'
     Wait-ForControl '尚未导入'
-    $preview = Wait-ForControl '导出预览' -Button
-    $preview.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+    Press-Button '导出预览'
     Wait-ForControl '待核对 0 条'
     Write-Host 'Keyboard navigation updated the quote'
     $button = Wait-ForControl '运行模拟转写' -Button
