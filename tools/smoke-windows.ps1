@@ -44,10 +44,14 @@ function Select-Wav([string]$path) {
     $scope = [System.Windows.Automation.TreeScope]::Descendants
     $dialogClass = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
-    $fileName = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, '1001')
-    $open = [System.Windows.Automation.PropertyCondition]::new(
-        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, '1')
+    $id = [System.Windows.Automation.AutomationElement]::AutomationIdProperty
+    $type = [System.Windows.Automation.AutomationElement]::ControlTypeProperty
+    $fileName = [System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new($id, '1001'),
+        [System.Windows.Automation.PropertyCondition]::new($type, [System.Windows.Automation.ControlType]::Edit))
+    $open = [System.Windows.Automation.AndCondition]::new(
+        [System.Windows.Automation.PropertyCondition]::new($id, '1'),
+        [System.Windows.Automation.PropertyCondition]::new($type, [System.Windows.Automation.ControlType]::Button))
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         Start-Sleep -Milliseconds 250
         $dialog = $window.FindFirst($scope, $dialogClass)
@@ -55,7 +59,7 @@ function Select-Wav([string]$path) {
         $edit = $dialog.FindFirst($scope, $fileName)
         $accept = $dialog.FindFirst($scope, $open)
         if (!$edit -or !$accept) { continue }
-        $edit.SetFocus()
+        if (!$edit.Current.IsEnabled -or !$accept.Current.IsEnabled) { continue }
         $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($path)
         $accept.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
         return
