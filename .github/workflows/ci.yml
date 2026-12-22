@@ -185,6 +185,71 @@ jobs:
             apps/desktop/src-tauri/target/release/${{ matrix.binary }}
             apps/desktop/src-tauri/target/release/bundle/${{ matrix.installer }}
 
+  macos:
+    name: Build universal macOS desktop and CLI
+    needs: [verify, frontend]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/download-artifact@v4
+        with:
+          name: medPAstation-demo-wav
+          path: generated
+      - name: Install frontend dependencies and generate the Mac icon
+        working-directory: apps/desktop
+        run: |
+          npm ci
+          npx tauri icon src-tauri/icons/icon.svg
+      - name: Test desktop host on Apple Silicon
+        run: cargo test --locked --manifest-path apps/desktop/src-tauri/Cargo.toml
+      - name: Package universal CLI
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked -p clinical-demo --target "$target"
+          done
+          mkdir package
+          lipo -create target/{aarch64,x86_64}-apple-darwin/release/clinical-demo -output package/medPAstation-demo
+          cp README.md LICENSE package/
+          COPYFILE_DISABLE=1 tar -czf medPAstation-cli-macos-universal.tar.gz -C package .
+      - name: Package universal DMG
+        working-directory: apps/desktop
+        run: |
+          npx tauri build --ci --target universal-apple-darwin --bundles dmg --config '{"bundle":{"icon":["icons/icon.icns"]}}' -- --locked
+          mv src-tauri/target/universal-apple-darwin/release/bundle/dmg/*_universal.dmg ../../
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medPAstation-desktop-macos-universal
+          if-no-files-found: error
+          path: |
+            medPAstation_*_universal.dmg
+            medPAstation-cli-macos-universal.tar.gz
+
+  smoke-macos:
+    name: Test downloaded macOS app and both architectures
+    needs: macos
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: /tools/smoke-macos.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: medPAstation-desktop-macos-universal
+      - run: python3 tools/smoke-macos.py
+
   smoke-windows:
     name: Test downloaded Windows desktop
     runs-on: windows-latest
@@ -273,7 +338,7 @@ jobs:
 
   checksums:
     name: Verify packaged files and generate SHA256SUMS
-    needs: [package, smoke-windows]
+    needs: [package, smoke-windows, smoke-macos]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -285,10 +350,12 @@ jobs:
         run: |
           mv bundle/deb/*.deb bundle/nsis/*.exe .
           tar -tzf medPAstation-cli-linux-x64.tar.gz > /dev/null
+          tar -tzf medPAstation-cli-macos-universal.tar.gz > /dev/null
           unzip -tq medPAstation-cli-windows-x64.zip
           dpkg-deb --info ./*.deb
           7z t ./*-setup.exe
           sha256sum medPAstation-cli-linux-x64.tar.gz medPAstation-cli-windows-x64.zip \
+            medPAstation-cli-macos-universal.tar.gz medPAstation_*_universal.dmg \
             medpastation-desktop medpastation-desktop.exe *.deb *-setup.exe \
             main.wav special-demo.wav > SHA256SUMS
           sha256sum --check SHA256SUMS

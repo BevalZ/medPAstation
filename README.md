@@ -1,6 +1,6 @@
 # medPAstation
 
-medPAstation 是一款面向医生个人的本地优先临床复盘工作站，首个目标平台为 Windows x64。它希望让医生在下班前用五分钟回顾当天的诊疗记录，循着引用找到原话、核对疑点，把需要跟进的事项整理成待办和学习记录。
+medPAstation 是一款面向医生个人的本地优先临床复盘工作站，首个桌面目标平台为 Windows x64，同时提供 Linux x64 和 macOS Universal（Apple Silicon 与 Intel）构建。它希望让医生在下班前用五分钟回顾当天的诊疗记录，循着引用找到原话、核对疑点，把需要跟进的事项整理成待办和学习记录。
 
 ## 当前原型
 
@@ -14,6 +14,7 @@ medPAstation 是一款面向医生个人的本地优先临床复盘工作站，�
 | --- | --- | --- |
 | Windows x64 | `medPAstation-desktop-windows-latest` | 运行 `bundle/nsis/` 下的安装器。已安装 WebView2 时也可直接启动 `medpastation-desktop.exe` |
 | Linux x64 | `medPAstation-desktop-ubuntu-latest` | 兼容系统使用 `bundle/deb/` 下的安装包。已有 GTK 3 和 WebKitGTK 4.1 的系统可给 `medpastation-desktop` 添加执行权限后直接运行 |
+| macOS Universal | `medPAstation-desktop-macos-universal` | 在 Apple Silicon（M 系列）或 Intel Mac 上打开 DMG，将 `medPAstation.app` 拖入 Applications。包内同时包含 `arm64` 和 `x86_64` |
 
 Windows 启动先检测 WebView2。检测失败时，系统对话框会提示重新运行随附离线运行时的安装包。演示工作区无需 DSH、账号或模型密钥。
 
@@ -81,7 +82,7 @@ confirmed 只统计原话片段匹配。医生确认和证据判断需要单独�
 
 业务规则由 [clinical-core](crates/clinical-core/src/lib.rs) 提供，[clinical-app](crates/clinical-app/src/lib.rs) 管理任务，[clinical-demo](crates/clinical-demo/src/main.rs) 串联合成用例。桌面样机位于 apps/desktop，使用 Tauri 2、React 和 TypeScript。
 
-推送 main、提交 PR 或在 GitHub Actions 手动运行 CI，均会远程测试并打包 Windows 和 Linux 版本。独立 Windows 任务下载产物，验证安装、界面和宿主通信。每次运行的 `medPAstation-checksums` 提供桌面程序、安装器、CLI 包及合成 WAV 的 SHA-256。正式发布由所有者在 GitHub Actions 针对已有标签手动触发。[打包与发布步骤](docs/05-release.md#构建和打包策略)
+推送 main、提交 PR 或在 GitHub Actions 手动运行 CI，均会远程测试并打包 Windows、Linux 和 macOS Universal 版本。独立 Windows 与 macOS 任务下载产物，验证安装、界面、宿主通信和两个 CPU 架构。每次运行的 `medPAstation-checksums` 提供桌面程序、安装器、CLI 包及合成 WAV 的 SHA-256。正式发布由所有者在 GitHub Actions 针对已有标签手动触发。[打包与发布步骤](docs/05-release.md#构建和打包策略)
 
 ## 文档
 
