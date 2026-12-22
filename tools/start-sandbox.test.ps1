@@ -11,11 +11,14 @@ try {
     $launcher = Join-Path $root 'start-sandbox.ps1'
     [xml]$xml = & $launcher -ConfigOnly
     $config = $xml.Configuration
-    $folders = @($config.MappedFolders.MappedFolder)
-    if ($folders.Count -ne 1 -or $folders[0].HostFolder -ne $payload -or
-        $folders[0].ReadOnly -ne 'true' -or $folders[0].SandboxFolder -ne 'C:\R05') {
-        throw 'Expected just the read-only payload'
-    }
+    $folders = $xml.SelectNodes('/Configuration/MappedFolders/MappedFolder')
+    if ($folders.Count -ne 1) { throw 'Expected one mapped folder' }
+    $folder = $folders.Item(0)
+    # The runner TEMP can use an 8.3 alias. Compare canonical filesystem paths.
+    $mapped = $folder.SelectSingleNode('HostFolder').InnerText
+    if ([IO.Path]::GetFullPath($mapped) -ne [IO.Path]::GetFullPath($payload)) { throw 'Unexpected host directory' }
+    if ($folder.SelectSingleNode('ReadOnly').InnerText -ne 'true') { throw 'Expected read-only mapping' }
+    if ($folder.SelectSingleNode('SandboxFolder').InnerText -ne 'C:\R05') { throw 'Unexpected guest directory' }
     foreach ($name in 'Networking','AudioInput','VideoInput','ClipboardRedirection','PrinterRedirection') {
         if ($config.$name -ne 'Disable') { throw "Unexpected sandbox setting: $name" }
     }
