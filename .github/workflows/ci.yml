@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      source_sha:
+        type: string
+        required: true
 
 permissions:
   contents: read
@@ -18,6 +24,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
@@ -39,6 +47,7 @@ jobs:
         with:
           name: clinical-demo-output
           path: demo-output.txt
+          retention-days: 1
       - name: Generate synthetic audio fixtures
         run: python3 tools/make_wav.py
       - uses: actions/upload-artifact@v4
@@ -62,6 +71,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
       - name: Build release CLI
@@ -95,6 +106,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
@@ -133,6 +146,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
       - name: Install Linux Tauri dependencies
         if: runner.os == 'Linux'
         run: |
@@ -178,6 +193,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.source_sha || github.sha }}
           sparse-checkout: |
             /tools/smoke-windows.ps1
             /tools/isolated-process.ps1
@@ -253,4 +269,31 @@ jobs:
         with:
           name: medPAstation-windows-offline-check
           path: offline/
+          if-no-files-found: error
+
+  checksums:
+    name: Verify packaged files and generate SHA256SUMS
+    needs: [package, smoke-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'medPAstation-@(cli-*|desktop-*|demo-wav)'
+          merge-multiple: true
+      - name: Verify archives and hash the exact release assets
+        shell: bash
+        run: |
+          mv bundle/deb/*.deb bundle/nsis/*.exe .
+          tar -tzf medPAstation-cli-linux-x64.tar.gz > /dev/null
+          unzip -tq medPAstation-cli-windows-x64.zip
+          dpkg-deb --info ./*.deb
+          7z t ./*-setup.exe
+          sha256sum medPAstation-cli-linux-x64.tar.gz medPAstation-cli-windows-x64.zip \
+            medpastation-desktop medpastation-desktop.exe *.deb *-setup.exe \
+            main.wav special-demo.wav > SHA256SUMS
+          sha256sum --check SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medPAstation-checksums
+          path: SHA256SUMS
           if-no-files-found: error

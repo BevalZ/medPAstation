@@ -81,7 +81,7 @@ confirmed 只统计原话片段匹配。医生确认和证据判断需要单独�
 
 业务规则由 [clinical-core](crates/clinical-core/src/lib.rs) 提供，[clinical-app](crates/clinical-app/src/lib.rs) 管理任务，[clinical-demo](crates/clinical-demo/src/main.rs) 串联合成用例。桌面样机位于 apps/desktop，使用 Tauri 2、React 和 TypeScript。
 
-推送 main 后，CI 执行核心、前端和宿主测试，远程构建 Windows NSIS 与 Linux DEB。独立 Windows 任务重新下载产物，启动应用并验证界面和宿主通信。针对已有 tag 的打包工作流由所有者手动触发。
+推送 main、提交 PR 或在 GitHub Actions 手动运行 CI，均会远程测试并打包 Windows 和 Linux 版本。独立 Windows 任务下载产物，验证安装、界面和宿主通信。每次运行的 `medPAstation-checksums` 提供桌面程序、安装器、CLI 包及合成 WAV 的 SHA-256。正式发布由所有者在 GitHub Actions 针对已有标签手动触发。[打包与发布步骤](docs/05-release.md#构建和打包策略)
 
 ## 文档
 

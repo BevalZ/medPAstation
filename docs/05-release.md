@@ -25,6 +25,10 @@
 
 ## 构建和打包策略
 
-构建、测试和打包统一在 GitHub Actions 执行。开发机不执行发布打包，也不把本地构建目录作为发行依据。CI workflow 在每次主分支推送和 Pull Request 上运行格式检查、工作区测试、合成 CLI 演示，并生成 Linux x64 和 Windows x64 产物。Package release artifacts workflow 只接受已存在的 Git tag，通过手动触发生成对应版本的远程产物。
+构建、打包、生成校验清单和发布均由 GitHub Actions 执行。主分支推送、Pull Request 和手动运行 [CI](../.github/workflows/ci.yml) 共用一套流程。它执行工作区、前端和宿主测试，打包 Linux x64 与 Windows x64 的桌面程序和 CLI，再下载成品校验归档并验证 Windows 安装和重启。临时 CLI 演示输出保留一天。
+
+1. 重新打包可在 Actions 选择 CI → Run workflow。也可手动运行 [Package release artifacts](../.github/workflows/release.yml)，留空 `tag` 时使用所选分支或标签的提交。填写 `tag` 时按已有标签解析并固定提交，复用 CI 的构建与测试。默认只生成 Actions 产物。
+2. 在同一次运行中下载 `medPAstation-checksums`。清单覆盖两个独立程序、NSIS、DEB、两个 CLI 压缩包和两份合成 WAV。把这八个文件与 `SHA256SUMS` 放在同一目录后可运行 `sha256sum -c SHA256SUMS`。Windows 沙箱验收包单独提供内部校验清单。
+3. 所有者决定发行后，在 Package release artifacts 填写已有标签并明确勾选 `publish`。所有验证通过后，发布任务复核标签指向与文件哈希，将上述八个文件和校验清单上传到 GitHub Releases。只有该任务获得写权限。普通推送、标签推送及默认手动打包均不会发布。若上传中断，先在 Releases 检查草稿与附件状态再处理。
 
 下载产物后只进行本地安装和行为验证。验证应记录操作系统、产物名称、SHA-256、启动输出和退出状态，不能把本地重新编译的文件替代 Actions 产物。

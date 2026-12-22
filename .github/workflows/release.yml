@@ -4,56 +4,75 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing git tag to package
-        required: true
+        description: Existing tag (leave empty to test packaging at the selected ref)
+        required: false
         type: string
+      publish:
+        description: Publish the verified assets to GitHub Releases for this existing tag
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  package:
-    name: Package desktop (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            bundles: deb
-          - os: windows-latest
-            bundles: nsis
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.source.outputs.commit }}
     steps:
-      - name: Check out requested tag
+      - name: Require an existing tag for publication
+        env:
+          TAG: ${{ inputs.tag }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          if [[ -n "$TAG" ]]; then
+            git check-ref-format "refs/tags/$TAG"
+          elif [[ "$PUBLISH" == true ]]; then
+            echo 'An existing tag is required for publication.' >&2
+            exit 1
+          fi
+      - id: source
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.tag }}
-      - name: Install Linux Tauri dependencies
-        if: runner.os == 'Linux'
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
+          persist-credentials: false
+
+  build:
+    needs: resolve
+    uses: ./.github/workflows/ci.yml
+    with:
+      source_sha: ${{ needs.resolve.outputs.sha }}
+
+  publish:
+    if: inputs.publish && inputs.tag != ''
+    needs: [resolve, build]
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    concurrency: release-${{ inputs.tag }}
+    steps:
+      - name: Recheck the existing tag after packaging
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: 'medPAstation-@(cli-*|desktop-*|demo-wav|checksums)'
+          merge-multiple: true
+          path: ${{ runner.temp }}/assets
+      - name: Publish only the verified files from this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          EXPECTED_SHA: ${{ needs.resolve.outputs.sha }}
+        shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential curl wget file libxdo-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-      - name: Install Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
-      - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
-      - name: Install frontend dependencies
-        working-directory: apps/desktop
-        run: npm ci
-      - name: Generate Tauri app icons
-        working-directory: apps/desktop
-        run: npx tauri icon src-tauri/icons/icon.svg
-      - name: Generate synthetic audio fixtures
-        run: python tools/make_wav.py
-      - name: Build Tauri desktop application
-        working-directory: apps/desktop
-        run: npx tauri build --ci --bundles ${{ matrix.bundles }} -- --locked
-      - name: Upload desktop bundles
-        uses: actions/upload-artifact@v4
-        with:
-          name: medPAstation-desktop-${{ matrix.os }}-${{ inputs.tag }}
-          path: apps/desktop/src-tauri/target/release/bundle/**
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+          cd "$RUNNER_TEMP/assets"
+          mv bundle/deb/*.deb bundle/nsis/*.exe .
+          sha256sum --check --strict SHA256SUMS
+          mapfile -t assets < <(cut -c 67- SHA256SUMS)
+          gh release create --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            -- "$TAG" SHA256SUMS "${assets[@]}"
