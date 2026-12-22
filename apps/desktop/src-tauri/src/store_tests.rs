@@ -28,6 +28,45 @@ fn bookmark() -> Selection {
 }
 
 #[test]
+fn task_commands_reject_unsaved_or_stale_selections_before_touching_jobs() {
+    let dir = Sandbox::new();
+    let mut store = dir.open();
+    let current = store.selection().clone();
+    let id = store.start("main", None).unwrap();
+    let path = dir.0.join("manifest.json");
+    let before = fs::read(&path).unwrap();
+    let mut session = crate::Session { store, workers: Default::default() };
+    for stale in [
+        bookmark(),
+        Selection { document_id: "special-demo".into(), ..current.clone() },
+        Selection { revision: 2, ..current.clone() },
+        Selection { date: "2030-01-03".into(), ..current.clone() },
+    ] {
+        assert!(matches!(session.current(&stale), Err("InvalidSelection")));
+        assert!(matches!(session.start(&stale, None), Err("InvalidSelection")));
+        assert!(matches!(session.start(&stale, Some(id)), Err("InvalidSelection")));
+        assert!(matches!(session.cancel(&stale, id), Err("InvalidSelection")));
+    }
+    assert!(session.workers.is_empty());
+    assert_eq!(fs::read(path).unwrap(), before);
+    session.store.select(bookmark()).unwrap();
+    assert_eq!(session.current(&bookmark()).unwrap().unwrap().id, id);
+}
+
+#[test]
+fn active_task_only_deduplicates_a_retry_with_the_same_parent() {
+    let dir = Sandbox::new();
+    let mut store = dir.open();
+    let id = store.start("main", None).unwrap();
+    assert_eq!(store.start("main", Some(id)), Err("InvalidJob"));
+    store.finish(id, Outcome::Cancelled).unwrap();
+    let retry = store.start("main", Some(id)).unwrap();
+    assert_eq!(store.start("main", Some(id)), Ok(retry));
+    assert_eq!(store.start("main", Some(retry)), Err("InvalidJob"));
+    assert_eq!(store.start("main", None), Ok(retry));
+}
+
+#[test]
 fn second_writer_is_excluded_until_close_and_selection_survives_restart() {
     let dir = Sandbox::new();
     let mut store = dir.open();

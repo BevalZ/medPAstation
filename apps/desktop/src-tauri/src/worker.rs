@@ -108,26 +108,92 @@ impl Drop for Worker {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::store::Selection;
+    use serde_json::json;
+
+    fn selection() -> Selection {
+        Selection {
+            date: "2030-01-02".into(),
+            document_id: "main".into(),
+            revision: 1,
+            line_id: 1,
+        }
+    }
+
+    #[test]
+    fn worker_scope_tracks_the_document_revision_but_not_the_cursor() {
+        let mut selected = selection();
+        let request = Request::new(3, &selected);
+        selected.line_id = 2;
+        let expected = json!({
+            "version": 2, "job": 3, "date": "2030-01-02", "document": "main", "revision": 1
+        });
+        assert_eq!(serde_json::to_value(&request).unwrap(), expected);
+        assert_eq!(serde_json::to_value(Request::new(3, &selected)).unwrap(), expected);
+        selected.document_id = "special-demo".into();
+        selected.line_id = 1;
+        assert!(valid_request(&Request::new(3, &selected)));
+        assert_eq!(serde_json::to_value(&request).unwrap(), expected);
+    }
 
     #[test]
     fn accepts_only_the_expected_completion() {
-        let response = br#"{"version":1,"job":3,"sequence":2,"event":"completed"}"#;
-        assert!(valid_response(response, 3));
-        assert!(!valid_response(response, 4));
-        assert!(!valid_response(b"", 3));
-        for invalid in [
-            r#"{"version":2,"job":3,"sequence":2,"event":"completed"}"#,
-            r#"{"version":1,"job":3,"sequence":1,"event":"completed"}"#,
-            r#"{"version":1,"job":3,"sequence":2,"event":"failed"}"#,
+        let request = Request::new(3, &selection());
+        let expected = json!({
+            "version": 2, "job": 3, "date": "2030-01-02", "document": "main",
+            "revision": 1, "sequence": 2, "event": "completed"
+        });
+        assert_eq!(serde_json::to_value(completion(&request)).unwrap(), expected);
+        assert!(valid_response(format!("{expected}\n").as_bytes(), &request));
+        for (field, value) in [
+            ("version", json!(1)),
+            ("job", json!(4)),
+            ("date", json!("2030-01-03")),
+            ("document", json!("special-demo")),
+            ("revision", json!(2)),
+            ("sequence", json!(1)),
+            ("event", json!("failed")),
+            ("extra", json!(null)),
         ] {
-            assert!(!valid_response(invalid.as_bytes(), 3));
+            let mut changed = expected.clone();
+            changed[field] = value;
+            assert!(!valid_response(format!("{changed}\n").as_bytes(), &request), "{field}");
+        }
+    }
+
+    #[test]
+    fn completion_requires_one_complete_bounded_json_line() {
+        let request = Request::new(3, &selection());
+        let message = serde_json::to_string(&completion(&request)).unwrap();
+        for invalid in [
+            String::new(),
+            message.clone(),
+            format!("{message}\n\n"),
+            format!("{message}\n{message}\n"),
+            format!("{message}{}\n", " ".repeat(1024)),
+            format!("{message}\n{}", " ".repeat(1024)),
+        ] {
+            assert!(!valid_response(invalid.as_bytes(), &request));
         }
     }
 
     #[test]
     fn worker_rejects_untrusted_and_out_of_scope_requests() {
-        assert!(!valid_request(&Request { version: 1, job: 1, document: "../x".into() }));
-        assert!(!valid_request(&Request { version: 0, job: 1, document: "main".into() }));
-        assert!(valid_request(&Request { version: 1, job: 1, document: "main".into() }));
+        let request = Request::new(3, &selection());
+        assert!(valid_request(&request));
+        for (field, value) in [
+            ("version", json!(1)),
+            ("job", json!(0)),
+            ("date", json!("2030-01-03")),
+            ("document", json!("../x")),
+            ("revision", json!(2)),
+            ("path", json!("other")),
+        ] {
+            let mut changed = serde_json::to_value(&request).unwrap();
+            changed[field] = value;
+            assert!(!serde_json::from_value::<Request>(changed).is_ok_and(|r| valid_request(&r)), "{field}");
+        }
+        let old = json!({"version": 1, "job": 3, "document": "main"});
+        assert!(serde_json::from_value::<Request>(old).is_err());
     }
 }

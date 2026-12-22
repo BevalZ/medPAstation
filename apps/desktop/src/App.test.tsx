@@ -60,7 +60,39 @@ describe("desktop review shell", () => {
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "取消任务" }));
     await screen.findByText("已取消");
-    expect(cancel).toHaveBeenCalledWith("main", 7);
+    expect(cancel).toHaveBeenCalledWith(demoWorkspace.selection, 7);
+  });
+
+  it("blocks task controls while a new line is saving and resumes polling with that line", async () => {
+    let saved!: () => void;
+    vi.mocked(desktop.saveSelection).mockReturnValueOnce(new Promise<void>((resolve) => { saved = resolve; }));
+    const running: Task = { id: 7, state: "Running", parent: null };
+    vi.mocked(desktop.currentJob).mockResolvedValueOnce(running).mockResolvedValueOnce(running)
+      .mockResolvedValue({ ...running, state: "Succeeded" });
+    render(<App />);
+    await screen.findByRole("button", { name: "取消任务" });
+    fireEvent.click(screen.getByRole("button", { name: /第 2 行/ }));
+    await screen.findByText("正在保存位置…");
+    expect(screen.getByRole("status").textContent).toContain("保存");
+    expect(screen.queryByRole("button", { name: /取消任务|模拟转写|刷新任务/ })).toBeNull();
+    expect(desktop.currentJob).toHaveBeenCalledTimes(1);
+    await act(async () => saved());
+    const next = { ...demoWorkspace.selection, lineId: 2 };
+    expect(desktop.currentJob).toHaveBeenNthCalledWith(2, next);
+    await screen.findByText("模拟完成", {}, { timeout: 2000 });
+    expect(desktop.currentJob).toHaveBeenLastCalledWith(next);
+  });
+
+  it("discards a late task read from the previous line in the same document", async () => {
+    let finish!: (value: Task) => void;
+    vi.mocked(desktop.currentJob).mockReturnValueOnce(new Promise<Task>((resolve) => { finish = resolve; }))
+      .mockResolvedValue({ id: 8, state: "Succeeded", parent: null });
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /第 2 行/ }));
+    await screen.findByText("模拟完成");
+    await act(async () => finish({ id: 7, state: "Interrupted", parent: null }));
+    expect(screen.getByRole("status").textContent).toContain("mock-main #8");
+    expect(screen.queryByRole("button", { name: "重试模拟转写" })).toBeNull();
   });
 
   it("restores the persisted line and surfaces a failed save without pretending it succeeded", async () => {
@@ -73,11 +105,15 @@ describe("desktop review shell", () => {
     expect(await screen.findByText("普通文档 · 第 2 行")).toBeTruthy();
     fireEvent.keyDown(window, { key: "ArrowDown" });
     expect((await screen.findByRole("alert")).textContent).toContain("磁盘空间不足");
+    expect(screen.getByRole("status").textContent).toContain("保存");
+    expect(screen.queryByRole("button", { name: /取消任务|模拟转写|刷新任务/ })).toBeNull();
+    expect(desktop.currentJob).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole("button", { name: "重新保存" }));
     await screen.findByText("位置已保存");
-    expect(desktop.saveSelection).toHaveBeenLastCalledWith({
-      date: demoWorkspace.date, documentId: "special-demo", revision: 1, lineId: 1,
-    });
+    const special = { ...demoWorkspace.selection, documentId: "special-demo" };
+    expect(desktop.saveSelection).toHaveBeenLastCalledWith(special);
+    await screen.findByRole("button", { name: "运行模拟转写" });
+    expect(desktop.currentJob).toHaveBeenLastCalledWith(special);
   });
 
   it("shows interrupted jobs on restart and only retries on request", async () => {
@@ -88,7 +124,7 @@ describe("desktop review shell", () => {
     expect(start).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "重试模拟转写" }));
     await screen.findByText("模拟完成");
-    expect(start).toHaveBeenCalledWith("main", 1);
+    expect(start).toHaveBeenCalledWith(demoWorkspace.selection, 1);
   });
 
   it("explains why a second instance cannot write", async () => {
@@ -119,7 +155,7 @@ describe("desktop review shell", () => {
       .mockReturnValueOnce(pending).mockResolvedValueOnce({ id: 2, state: "Succeeded", parent: null });
     render(<App />);
     fireEvent.click(await screen.findByRole("button", { name: "运行模拟转写" }));
-    expect(start).toHaveBeenCalledWith("main", null);
+    expect(start).toHaveBeenCalledWith(demoWorkspace.selection, null);
     fireEvent.keyDown(window, { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("option", { name: /普通文档/ }));
     fireEvent.click(await screen.findByRole("button", { name: "运行模拟转写" }));
