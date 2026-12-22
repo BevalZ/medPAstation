@@ -171,6 +171,31 @@ fn save_selection(desktop: tauri::State<'_, Desktop>, selection: Selection) -> R
 }
 
 #[tauri::command]
+fn import_demo_wav(
+    desktop: tauri::State<'_, Desktop>,
+    selection: Selection,
+    bytes: Vec<u8>,
+) -> Result<()> {
+    desktop.with(|session| session.store.import_wav(&selection, &bytes))
+}
+
+#[tauri::command]
+fn load_demo_audio(
+    desktop: tauri::State<'_, Desktop>,
+    selection: Selection,
+) -> Result<Option<&'static [u8]>> {
+    desktop.with(|session| session.store.audio(&selection))
+}
+
+#[tauri::command]
+fn preview_document(
+    desktop: tauri::State<'_, Desktop>,
+    selection: Selection,
+) -> Result<store::PreviewCounts> {
+    desktop.with(|session| session.store.preview(&selection))
+}
+
+#[tauri::command]
 fn start_mock_transcription(
     desktop: tauri::State<'_, Desktop>,
     document_id: String,
@@ -205,6 +230,9 @@ pub fn run() {
             load_demo_workspace,
             runtime_status,
             save_selection,
+            import_demo_wav,
+            load_demo_audio,
+            preview_document,
             start_mock_transcription,
             current_job,
             cancel_mock_transcription

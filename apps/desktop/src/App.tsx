@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { loadDemoWorkspace, loadRuntimeStatus, saveSelection } from "./tauri";
 import { storageMessage, TaskPanel } from "./TaskPanel";
+import { AudioTimeline, formatTime } from "./AudioTimeline";
+import { Preview } from "./Preview";
 import type { DemoWorkspace, Selection } from "./types";
 
 export function App() {
@@ -101,6 +103,8 @@ export function App() {
   if (!doc) return <div role="alert" className="loading-state">演示工作区暂无文档</div>;
 
   const selected = doc.lines.find((line) => line.id === workspace.selection.lineId);
+  const sourceKey = [workspace.date, doc.id, doc.revision].join("/");
+  const saved = !saving && !saveError;
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -112,7 +116,7 @@ export function App() {
       </header>
       <div className="demo-banner">
         <strong>{workspace.source} / 模拟处理</strong>
-        <span>使用虚构记录，未连接音频或转写模型。</span>
+        <span>演示转写为虚构文本。合成 WAV 只含提示音，用于核对时间区间。</span>
       </div>
       <section className="workspace-grid" aria-label="临床复盘工作区">
         <aside className="document-panel panel">
@@ -145,18 +149,8 @@ export function App() {
           <div className="panel-heading">
             <div><span className="section-kicker">转写时间轴</span><h2>{doc.label}</h2></div>
           </div>
-          <TaskPanel key={[workspace.date, doc.id, doc.revision].join("/")} documentId={doc.id} />
-          <div className="transcript-list">
-            {!selected && <p>当前文档暂无转写</p>}
-            {doc.lines.map((line) => (
-              <button key={line.id} onClick={() => select({ ...workspace.selection, lineId: line.id })} aria-pressed={line.id === selected?.id}
-                className={line.id === selected?.id ? "transcript-line active" : "transcript-line"}>
-                <span className="timestamp">{formatTime(line.startMs)}</span>
-                <span className="line-body">{line.text}</span>
-                <span className="line-id">第 {line.id} 行</span>
-              </button>
-            ))}
-          </div>
+          <TaskPanel key={"task/" + sourceKey} documentId={doc.id} />
+          <AudioTimeline key={sourceKey} doc={doc} selection={workspace.selection} saved={saved} select={select} />
         </section>
         <aside className="review-panel panel">
           <div className="panel-heading">
@@ -173,6 +167,7 @@ export function App() {
           <div className="review-item"><span>原文相符</span><strong>待核对</strong></div>
           <div className="review-item"><span>证据方向</span><strong>未评估</strong></div>
           <div className="review-item"><span>医生确认</span><strong>未确认</strong></div>
+          {saved && <Preview key={sourceKey} label={doc.label} selection={workspace.selection} />}
         </aside>
       </section>
       <footer className="footer-status">
@@ -183,10 +178,4 @@ export function App() {
       </footer>
     </main>
   );
-}
-
-function formatTime(milliseconds: number) {
-  const minutes = Math.floor(milliseconds / 60000).toString().padStart(2, "0");
-  const seconds = ((milliseconds % 60000) / 1000).toFixed(3).padStart(6, "0");
-  return minutes + ":" + seconds;
 }

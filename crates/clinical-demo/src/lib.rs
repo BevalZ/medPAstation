@@ -1,5 +1,5 @@
 #![forbid(unsafe_code)]
-use clinical_core::{Document, Line, Source};
+use clinical_core::{Citation, Document, Line, Preview, Source};
 use std::collections::HashMap;
 
 const FIXTURE: &str = include_str!("../../../fixtures/lines.tsv");
@@ -47,6 +47,20 @@ pub fn demo_documents() -> Result<[Document; 2], String> {
         documents.remove(&demo_source(id)?).ok_or_else(|| String::from("missing demo document"))
     };
     Ok([take("main")?, take("special-demo")?])
+}
+
+/// Both adapters use the same deliberately mixed set of synthetic citations.
+pub fn demo_preview(document: &Document, selected: &Source) -> Result<Preview, String> {
+    let quotes: &[&str] = match document.source().doc() {
+        "main" => &["稍后复核", "记录完成"],
+        "special-demo" => &["记录完成"],
+        _ => return Err("unknown demo document".into()),
+    };
+    let citations: Vec<_> = quotes
+        .iter()
+        .map(|quote| Citation { source: document.source(), line_id: 1, quote })
+        .collect();
+    document.preview_for(selected, &citations).map_err(|err| format!("preview: {err:?}"))
 }
 
 #[test]

@@ -6,6 +6,7 @@ import * as desktop from "./tauri";
 import type { Task } from "./types";
 
 beforeEach(() => {
+  vi.spyOn(desktop, "loadAudio").mockResolvedValue(null);
   vi.spyOn(desktop, "saveSelection").mockResolvedValue(undefined);
   vi.spyOn(desktop, "currentJob").mockResolvedValue(null);
   vi.spyOn(desktop, "loadDemoWorkspace").mockResolvedValue(demoWorkspace);

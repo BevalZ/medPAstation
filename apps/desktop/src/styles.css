@@ -44,6 +44,18 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .task-panel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
 .task-panel .job-status { flex: 1; margin: 0; flex-wrap: wrap; }
 .task-panel .primary-button { font-size: 14px; }
+.audio-panel { margin-top: 18px; padding: 14px; background: #f3f8f4; border-radius: 12px; color: #426254; font-size: 13px; }
+.audio-title { margin-bottom: 12px; font-weight: 700; }
+.audio-controls { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
+.audio-controls input[type="range"] { flex: 1; accent-color: #28624f; cursor: pointer; }
+.audio-time { margin-top: 5px; text-align: right; font-variant-numeric: tabular-nums; }
+.secondary-button { background: white; color: #28624f; border: 1px solid #a7cfb6; padding: 8px 12px; border-radius: 9px; cursor: pointer; font-size: 14px; }
+.secondary-button:hover { background: #e4f4e8; }
+.secondary-button:disabled { opacity: .65; cursor: wait; }
+.preview { padding-top: 18px; }
+.preview button { width: 100%; }
+.preview-body { color: #4c635c; font-size: 13px; line-height: 1.6; padding-top: 12px; }
+.preview-body p, .audio-panel p, .preview [role="alert"] { margin: 8px 0 0; }
 .primary-button:disabled { opacity: .65; cursor: wait; }
 .bookmark { position: relative; display: block; margin-top: 22px; border: 1px solid #b6dec4; border-radius: 9px; padding: 10px; text-align: center; color: #28624f; font-size: 14px; }
 .bookmark input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

@@ -21,6 +21,41 @@ pub struct Selection {
 }
 
 #[derive(Serialize)]
+pub struct PreviewCounts {
+    confirmed: usize,
+    review: usize,
+}
+
+// An import must match the immutable, versioned reference byte for byte. Persist only
+// the binding, so a restart never needs to reopen a user-controlled file or path.
+#[derive(Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+struct ToneBinding {
+    date: String,
+    document: String,
+    revision: u64,
+}
+
+impl ToneBinding {
+    fn for_document(doc: &Document) -> Self {
+        let source = doc.source();
+        Self {
+            date: source.date().into(),
+            document: source.doc().into(),
+            revision: source.revision(),
+        }
+    }
+
+    fn reference(&self) -> Result<&'static [u8]> {
+        match self.document.as_str() {
+            "main" => Ok(include_bytes!("../../../../generated/main.wav")),
+            "special-demo" => Ok(include_bytes!("../../../../generated/special-demo.wav")),
+            _ => Err("InvalidSelection"),
+        }
+    }
+}
+
+#[derive(Serialize)]
 pub struct Task {
     pub id: usize,
     pub parent: Option<usize>,
@@ -59,12 +94,14 @@ enum Change {
     Recover,
 }
 
-#[derive(Clone, Serialize, Deserialize)]
+#[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Manifest {
     version: u8,
     selection: Selection,
     journal: Vec<Change>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    tones_v1: Vec<ToneBinding>,
 }
 
 fn latest_job<'a>(queue: &'a JobQueue, document: &str) -> Option<&'a Job> {
@@ -140,14 +177,13 @@ fn storage_error(error: io::Error) -> &'static str {
     }
 }
 
-fn check_selection(docs: &[Document], selection: &Selection) -> Result<()> {
-    let valid = docs.iter().any(|doc| {
+fn selected_document<'a>(docs: &'a [Document], selection: &Selection) -> Result<&'a Document> {
+    docs.iter().find(|doc| {
         let source = doc.source();
         source.date() == selection.date && source.doc() == selection.document_id
             && source.revision() == selection.revision
             && doc.lines().iter().any(|line| line.id == selection.line_id)
-    });
-    valid.then_some(()).ok_or("InvalidSelection")
+    }).ok_or("InvalidSelection")
 }
 
 fn read_manifest(path: &Path) -> Result<Option<Manifest>> {
@@ -201,9 +237,17 @@ impl Store {
                 line_id: first.lines()[0].id,
             },
             journal: Vec::new(),
+            tones_v1: Vec::new(),
         });
-        if manifest.version != 1 || check_selection(&documents, &manifest.selection).is_err() {
+        if manifest.version != 1 || selected_document(&documents, &manifest.selection).is_err() {
             return Err("InvalidManifest");
+        }
+        for (i, tone) in manifest.tones_v1.iter().enumerate() {
+            if manifest.tones_v1[..i].contains(tone)
+                || !documents.iter().any(|doc| ToneBinding::for_document(doc) == *tone)
+            {
+                return Err("InvalidManifest");
+            }
         }
         let mut queue = JobQueue::default();
         for change in &manifest.journal {
@@ -255,7 +299,7 @@ impl Store {
     }
 
     pub fn select(&mut self, selection: Selection) -> Result<()> {
-        check_selection(&self.documents, &selection)?;
+        selected_document(&self.documents, &selection)?;
         if self.manifest.selection == selection {
             return Ok(());
         }
@@ -265,6 +309,43 @@ impl Store {
             return Err(error);
         }
         Ok(())
+    }
+
+    fn current_document(&self, selection: &Selection) -> Result<&Document> {
+        if self.selection() != selection {
+            return Err("InvalidSelection");
+        }
+        selected_document(&self.documents, selection)
+    }
+
+    pub fn import_wav(&mut self, selection: &Selection, bytes: &[u8]) -> Result<()> {
+        let tone = ToneBinding::for_document(self.current_document(selection)?);
+        if bytes != tone.reference()? {
+            return Err("InvalidWav");
+        }
+        if self.manifest.tones_v1.contains(&tone) {
+            return Ok(());
+        }
+        self.manifest.tones_v1.push(tone);
+        if let Err(error) = self.persist(self.limit - RECOVERY_RESERVE) {
+            self.manifest.tones_v1.pop();
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    pub fn audio(&self, selection: &Selection) -> Result<Option<&'static [u8]>> {
+        let tone = ToneBinding::for_document(self.current_document(selection)?);
+        if !self.manifest.tones_v1.contains(&tone) {
+            return Ok(None);
+        }
+        Ok(Some(tone.reference()?))
+    }
+
+    pub fn preview(&self, selection: &Selection) -> Result<PreviewCounts> {
+        let doc = self.current_document(selection)?;
+        let result = clinical_demo::demo_preview(doc, doc.source()).map_err(|_| "InvalidSelection")?;
+        Ok(PreviewCounts { confirmed: result.confirmed, review: result.review })
     }
 
     fn record(&mut self, change: Change) -> Result<()> {

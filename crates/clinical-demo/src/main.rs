@@ -1,21 +1,12 @@
 #![forbid(unsafe_code)]
 use clinical_app::{Event, JobKey, JobQueue};
-use clinical_core::Citation;
 
 fn main() -> Result<(), String> {
     let documents = clinical_demo::demo_documents()?;
     println!("演示数据 / 模拟处理 | confirmed 仅表示原话片段匹配");
-    for (d, quotes) in documents.iter().zip([vec!["稍后复核", "记录完成"], vec!["记录完成"]]) {
+    for d in &documents {
         let selected = d.source();
-        let refs: Vec<_> = quotes
-            .into_iter()
-            .map(|quote| Citation {
-                source: d.source(),
-                line_id: 1,
-                quote,
-            })
-            .collect();
-        let p = d.preview_for(selected, &refs).map_err(|err| format!("preview: {err:?}"))?;
+        let p = clinical_demo::demo_preview(d, selected)?;
         println!("{}: {} confirmed, {} review", selected.doc(), p.confirmed, p.review);
     }
     let mut queue = JobQueue::default();

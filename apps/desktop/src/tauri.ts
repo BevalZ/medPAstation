@@ -13,6 +13,18 @@ export async function saveSelection(selection: Selection) {
   return invoke<void>("save_selection", { selection });
 }
 
+export function importWav(selection: Selection, bytes: number[]) {
+  return invoke<void>("import_demo_wav", { selection, bytes });
+}
+
+export function loadAudio(selection: Selection) {
+  return invoke<number[] | null>("load_demo_audio", { selection });
+}
+
+export function previewDocument(selection: Selection) {
+  return invoke<{ confirmed: number; review: number }>("preview_document", { selection });
+}
+
 export async function runMockTranscription(documentId: DocumentId, parent: number | null) {
   return invoke<Task>("start_mock_transcription", { documentId, parent });
 }
