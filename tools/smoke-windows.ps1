@@ -37,6 +37,32 @@ function Press-Button([string]$label) {
     [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
 }
 
+function Select-Wav([string]$path) {
+    Press-Button '导入合成 WAV'
+    # Use the native Common Item Dialog controls, independent of desktop focus and UI language.
+    $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+    $scope = [System.Windows.Automation.TreeScope]::Descendants
+    $dialogClass = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
+    $fileName = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, '1001')
+    $open = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty, '1')
+    for ($attempt = 0; $attempt -lt 60; $attempt++) {
+        Start-Sleep -Milliseconds 250
+        $dialog = $window.FindFirst($scope, $dialogClass)
+        if (!$dialog) { continue }
+        $edit = $dialog.FindFirst($scope, $fileName)
+        $accept = $dialog.FindFirst($scope, $open)
+        if (!$edit -or !$accept) { continue }
+        $edit.SetFocus()
+        $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($path)
+        $accept.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        return
+    }
+    throw 'Native file picker controls did not appear'
+}
+
 $app = Start-IsolatedProcess $env:INSTALLED_DESKTOP
 try {
     Wait-ForControl '演示甲：稍后复核。'
@@ -46,14 +72,7 @@ try {
     Write-Host 'Verified current document preview'
     $tone = (Get-Item 'tones/main.wav').FullName
     $before = (Get-FileHash $tone).Hash
-    Press-Button '导入合成 WAV'
-    for ($attempt = 0; $attempt -lt 60; $attempt++) {
-        Start-Sleep -Milliseconds 250
-        $focused = [System.Windows.Automation.AutomationElement]::FocusedElement
-        if ($focused.Current.ControlType -eq [System.Windows.Automation.ControlType]::Edit) { break }
-    }
-    if ($attempt -eq 60) { throw 'File picker did not receive keyboard focus' }
-    [System.Windows.Forms.SendKeys]::SendWait($tone + '{ENTER}')
+    Select-Wav $tone
     Wait-ForControl '回听本行'
     if ((Get-FileHash $tone).Hash -ne $before) { throw 'Original WAV changed' }
     Write-Host 'Synthetic WAV imported unchanged, preview available without a model'
