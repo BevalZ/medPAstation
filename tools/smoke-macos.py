@@ -9,7 +9,7 @@ import time
 
 
 def verify_slices(binary):
-    subprocess.run(['lipo', '-verify_arch', 'arm64', 'x86_64', binary], check=True)
+    subprocess.run(['lipo', binary, '-verify_arch', 'arm64', 'x86_64'], check=True)
 
 
 def check_worker(binary, architecture):
