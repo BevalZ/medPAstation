@@ -1,6 +1,45 @@
 # 交接状态 · 2026-12-22
 
-## R04 本地持久化 · 已验收
+## R05 音频与预览 · 功能通过，待干净 Windows 离线验收
+
+本轮目标为合成 WAV 导入、按行回听、源文件保护及当前文档预览。提交 `82858f2` 的 [Actions 50953865213](https://github.com/BevalZ/medPAstation/actions/runs/50953865213) 全部 7 项任务通过。构建和打包均在 GitHub Actions 上完成。试用步骤见 [README](README.md)。
+
+### 变更
+
+- [桌面宿主](apps/desktop/src-tauri/src/store.rs) 逐字节核对 Actions 生成的两份参考音。清单只增加按日期、文档和修订保存的绑定。重复导入、错误来源、旧修订、截断、篡改和磁盘满均有测试。兼容 R04 工作区，详见 [R05 契约](docs/03-contracts.md)。
+- [时间轴](apps/desktop/src/AudioTimeline.tsx) 标明虚构转写与提示音的关系。[播放器](apps/desktop/src/LinePlayer.ts) 支持按行回听、暂停、定位和继续。切换来源会终止播放，音频设备延迟就绪时也会丢弃过期请求。
+- [预览](apps/desktop/src/Preview.tsx) 与 CLI 复用同一套合成引用和 Rust 判断规则。仅显示本篇原文相符和待核对计数。无模型可浏览，界面标有「演示数据 / 模拟处理」。
+
+### 命令与验收
+
+- 先行测试分别复现了 [4 项功能缺失](https://github.com/BevalZ/medPAstation/actions/runs/50939428941) 和 [设备就绪前取消播放的错误](https://github.com/BevalZ/medPAstation/actions/runs/50944031448)。修复后 `npm test` 通过 16 项，`npm audit --audit-level=moderate` 为 0 个漏洞，`npm run build` 成功。
+- `cargo test --workspace --offline --locked` 通过 14 项。CLI 普通文档 1 相符 / 1 待核对，特别录音 1 / 0，恢复为 Interrupted。宿主 `cargo test --locked` 在 Linux 通过 12 项、Windows 通过 13 项。
+- [独立 Windows x64 runner](https://github.com/BevalZ/medPAstation/actions/runs/50953865213/job/157305192384) 下载并静默安装 NSIS，已安装程序与包内文件哈希一致。通过系统选择器导入普通文档提示音，原文件哈希一致。验证两篇预览、切换后尚未导入、模拟任务、关窗退出码 0、子进程退出、重启恢复和手动重试。
+- 本机 Manjaro Linux x64 用 `gh run download 50953865213` 下载 Linux 包和 WAV。Xvfb 下分别运行独立程序和 DEB 解出的程序。两者均拒绝跨文档导入，正确导入后可按行回听并恢复，重启前后正常退出码均为 0。两份 WAV 测试前后 SHA-256 一致。
+- 独立 PipeWire 虚拟输出通过 `parecord` 采集 48 kHz 单声道合成音。普通第 2 行实测约 0.800 秒，暂停定位至 1200 ms 后续播约 0.400 秒，特别录音第 1 行及重启后约 0.900 秒。整行过零估频分别约 439–440 Hz 和 659–660 Hz。起点由前端测试校验，等频提示音本身只能验证频率和时长。虚拟显示环境有 DRI3、桌面门户和实时调度服务警告。
+
+### 验收产物与 SHA-256
+
+[Windows x64](https://github.com/BevalZ/medPAstation/actions/runs/50953865213/artifacts/17503538235) · [Linux x64](https://github.com/BevalZ/medPAstation/actions/runs/50953865213/artifacts/17503746225) · [合成 WAV](https://github.com/BevalZ/medPAstation/actions/runs/50953865213/artifacts/17503162404)
+
+Windows 包首次下载中断，改用 `gh api` 重新下载，ZIP 的 SHA-256 与 Actions 元数据一致。解压后 `7z t` 检查 NSIS 的 8 项文件通过，包内含 WebView2 离线安装器。安装器 SHA-256 与 Windows 验收任务一致。
+
+| 文件 | SHA-256 |
+| --- | --- |
+| medPAstation_0.1.0_x64-setup.exe | `fa1f9c5e5f97d3253f43329c0bf6ad4f2e2c746c75b698345a21c5022d786048` |
+| medpastation-desktop.exe | `f14567f259436bc6e5786c0f0cd391a495e553c678c73475e0ae101a19bc0e6b` |
+| medPAstation_0.1.0_amd64.deb | `8616d40cb51d8d0e4020096f537c1760b502b284b5c1cdfe1372e6b721691653` |
+| medpastation-desktop | `de778d79f7d2073988a6e0a8f0e574046ec46944e7baf382eaf8593c3ca593a4` |
+| main.wav | `b489726ad88528a82a3fb2b5cb54d54e3a1c6d2b58d07d769a17ebdcdd53ec92` |
+| special-demo.wav | `086a88dd3852ec1017e0ff351ecd655f0bb21bcff706985456c12cddd4272f46` |
+
+### 验证范围、回退与下一步
+
+- Windows 验收使用一次性 GitHub 托管镜像。安装器和应用只继承系统环境白名单，进程搜索路径排除开发 Python 和 DSH。测试期间临时移走系统 Python 启动器并在结束时恢复。镜像仍预装开发工具且有网络。Windows 实际音频输出、干净系统断网安装和 Linux 系统级 DEB 安装尚未验证。
+- 回退时关闭应用，备份当前 `demo-v1`，恢复升级前的整目录副本，再运行 R04。R04 会拒绝含 `tones_v1` 的清单。
+- 下一轮先读 STATUS、AGENTS 和 docs/04。在无密钥、无开发 Python、无 DSH 的干净 Windows x64 系统断网安装本轮 NSIS，按 README 验证两段音频、预览、原文件哈希和重启，记录系统与结果后再勾选 R05。O02 等所有者另行提供获授权的已清理接口、源码或合成样例。当前仅有演示数据和模拟任务。
+
+## R04 本地持久化 · 历史验收
 
 目标为恢复上次选择、限制并发写入、持久化模拟任务并管理子进程。下一步为 R05。所有编译、依赖锁更新和打包均由 GitHub Actions 执行。以下记录对应提交 `2bd1bb7` 和 [Actions 50929631716](https://github.com/BevalZ/medPAstation/actions/runs/50929631716)。
 

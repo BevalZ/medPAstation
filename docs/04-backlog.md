@@ -1,6 +1,6 @@
 # 04 迁移任务表
 
-只在达到验收后勾选。顺序由依赖决定。R01–R04 已通过验收，下一步为 R05。
+只在达到验收后勾选。顺序由依赖决定。R01–R04 已通过验收。R05 功能和 Actions 安装测试已通过，待补干净 Windows 离线验收。O02 依赖所有者提供获授权的对照材料。
 
 ## M0 已提供的参考基线
 
@@ -14,9 +14,12 @@
 
 ## M2 独立桌面纵向样机
 
-- [x] **R03 桌面骨架。** R02 后，经授权引入 Tauri 2、React/TS，锁依赖，默认 mock。只开放具体业务命令。Windows 上无 DSH 启动，键盘切换同日两个文档，旧响应不覆盖新选择。缺 WebView2 明确提示。[验收记录](STATUS.md) · [Actions 50890689243](https://github.com/BevalZ/medPAstation/actions/runs/50890689243)
-- [x] **R04 本地持久化。** 独立演示数据目录、单写者、原子清单、任务日志、文件选择与进程管理。测试重启、重复、磁盘满、无权限、中断与回滚。退出后没有遗留 worker。[验收记录](STATUS.md) · [Actions 50929631716](https://github.com/BevalZ/medPAstation/actions/runs/50929631716)
-- [ ] **R05 音频与预览。** 合成 WAV 导入，回听到正确区间，原音不变；演示转写显式标注。范围仅当前文档。无模型时正常浏览，不造结果。无密钥、无开发 Python、无 DSH 的干净 Windows 环境安装验证。
+- [x] **R03 桌面骨架。** R02 后，经授权引入 Tauri 2、React/TS，锁依赖，默认 mock。只开放具体业务命令。Windows 上无 DSH 启动，键盘切换同日两个文档，旧响应不覆盖新选择。缺 WebView2 明确提示。[验收记录](../STATUS.md) · [Actions 50890689243](https://github.com/BevalZ/medPAstation/actions/runs/50890689243)
+- [x] **R04 本地持久化。** 独立演示数据目录、单写者、原子清单、任务日志、文件选择与进程管理。测试重启、重复、磁盘满、无权限、中断与回滚。退出后没有遗留 worker。[验收记录](../STATUS.md) · [Actions 50929631716](https://github.com/BevalZ/medPAstation/actions/runs/50929631716)
+- [ ] **R05 音频与预览。** [验收记录](../STATUS.md) · [Actions 50953865213](https://github.com/BevalZ/medPAstation/actions/runs/50953865213)
+  - [x] 导入配套合成 WAV，按行回听、暂停、定位和恢复，核验源文件哈希。显式标注演示转写，无模型时可浏览并仅预览当前文档。
+  - [x] 在独立 Windows runner 安装下载的 NSIS，隔离密钥与开发工具搜索路径，验证导入、预览和重启。
+  - [ ] 在无密钥、无开发 Python、无 DSH 的干净 Windows 系统断网安装并回听，记录系统、安装器哈希和结果。
 
 ## M3 接回经授权的旧能力
 
