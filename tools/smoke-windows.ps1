@@ -39,32 +39,25 @@ function Press-Button([string]$label) {
 
 function Select-Wav([string]$path) {
     Press-Button '导入合成 WAV'
-    # Use the native Common Item Dialog controls, independent of desktop focus and UI language.
+    # Wait for the owned picker before using its File name shortcut on the English runner.
     $window = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
     $scope = [System.Windows.Automation.TreeScope]::Descendants
     $dialogClass = [System.Windows.Automation.PropertyCondition]::new(
         [System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
-    $id = [System.Windows.Automation.AutomationElement]::AutomationIdProperty
-    $type = [System.Windows.Automation.AutomationElement]::ControlTypeProperty
-    $fileName = [System.Windows.Automation.AndCondition]::new(
-        [System.Windows.Automation.PropertyCondition]::new($id, '1001'),
-        [System.Windows.Automation.PropertyCondition]::new($type, [System.Windows.Automation.ControlType]::Edit))
-    $open = [System.Windows.Automation.AndCondition]::new(
-        [System.Windows.Automation.PropertyCondition]::new($id, '1'),
-        [System.Windows.Automation.PropertyCondition]::new($type, [System.Windows.Automation.ControlType]::Button))
     for ($attempt = 0; $attempt -lt 60; $attempt++) {
         Start-Sleep -Milliseconds 250
         $dialog = $window.FindFirst($scope, $dialogClass)
         if (!$dialog) { continue }
-        $edit = $dialog.FindFirst($scope, $fileName)
-        $accept = $dialog.FindFirst($scope, $open)
-        if (!$edit -or !$accept) { continue }
-        if (!$edit.Current.IsEnabled -or !$accept.Current.IsEnabled) { continue }
-        $edit.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($path)
-        $accept.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+        Start-Sleep -Seconds 2
+        [System.Windows.Forms.SendKeys]::SendWait('%n')
+        Start-Sleep -Milliseconds 300
+        [System.Windows.Forms.SendKeys]::SendWait('^a')
+        [System.Windows.Forms.SendKeys]::SendWait($path)
+        Start-Sleep -Milliseconds 500
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
         return
     }
-    throw 'Native file picker controls did not appear'
+    throw 'Native file picker did not appear'
 }
 
 $app = Start-IsolatedProcess $env:INSTALLED_DESKTOP
