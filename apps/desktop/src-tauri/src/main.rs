@@ -12,6 +12,11 @@ fn webview_error(version: Option<&str>) -> Option<&'static str> {
 
 fn main() {
     medpastation_desktop_lib::run_worker_if_requested();
+    #[cfg(target_os = "linux")]
+    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
+        // WebKitGTK can leave a blank window when the host GPU rejects its GBM buffer.
+        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
     #[cfg(windows)]
     if let Some(message) = webview_error(tauri::webview_version().ok().as_deref()) {
         use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
