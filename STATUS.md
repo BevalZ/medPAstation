@@ -1,5 +1,13 @@
 # 交接状态 · 2026-12-22
 
+## Arch Linux x86_64 包与 Linux 白屏修复
+
+- 本机 Manjaro Linux x86_64 之前的 Linux 裸二进制出现空白窗口，日志为 `Failed to create GBM buffer`。已在 Linux 主入口默认设置 `WEBKIT_DISABLE_DMABUF_RENDERER=1`，保留用户显式环境变量。
+- 提交 `9a203b1` 的远程 Linux 构建在本机 12 秒启动测试中不再输出 GBM 错误，演示工作区 manifest 正常生成。
+- 提交 `b540425` 增加 `packaging/arch/PKGBUILD` 和 Actions `Package Arch Linux x86_64` 任务。运行 `51373826423` 的 Arch 任务成功，生成 `medpastation-0.1.0-1-x86_64.pkg.tar.zst`。
+- 由于当前 sudo 需要交互密码，不能代替用户写入系统 `/usr`。已用 pacman 用户 root 加 fakeroot 登记并安装到 `~/.local/arch-root`，`pacman -Q` 返回 `medpastation 0.1.0-1`。桌面启动器已指向该包内程序，当前进程正在运行，启动日志为空，演示 manifest 正常。包 SHA-256 为 `5cbf99d0e71f2b2a41a6b6f3f1b05461673fa99a5f4e5c550f79096cf9efd510`。
+- 要进行系统级安装，用户可运行 `sudo pacman -U /tmp/tmp.srW6KlJyy9/medpastation-0.1.0-1-x86_64.pkg.tar.zst`。
+
 ## macOS Universal 发布跟进
 
 - 目标是为 Apple Silicon（M 系列）和 Intel Mac 提供 GitHub Actions 构建的 Universal DMG 与 CLI，并把 Mac 附件添加到公开 Release。

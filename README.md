@@ -14,6 +14,7 @@ medPAstation 是一款面向医生个人的本地优先临床复盘工作站，�
 | --- | --- | --- |
 | Windows x64 | `medPAstation-desktop-windows-latest` | 运行 `bundle/nsis/` 下的安装器。已安装 WebView2 时也可直接启动 `medpastation-desktop.exe` |
 | Linux x64 | `medPAstation-desktop-ubuntu-latest` | 兼容系统使用 `bundle/deb/` 下的安装包。已有 GTK 3 和 WebKitGTK 4.1 的系统可给 `medpastation-desktop` 添加执行权限后直接运行 |
+| Arch Linux x86_64 | `medPAstation-arch-x86_64` | 从同一次 CI 下载 `medpastation-0.1.0-1-x86_64.pkg.tar.zst`，使用 `sudo pacman -U` 安装。包依赖 `gtk3`、`webkit2gtk-4.1` 和 `libayatana-appindicator` |
 | macOS Universal | `medPAstation-desktop-macos-universal` | 在 Apple Silicon（M 系列）或 Intel Mac 上打开 DMG，将 `medPAstation.app` 拖入 Applications。包内同时包含 `arm64` 和 `x86_64` |
 
 Windows 启动先检测 WebView2。检测失败时，系统对话框会提示重新运行随附离线运行时的安装包。演示工作区无需 DSH、账号或模型密钥。

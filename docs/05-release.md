@@ -25,7 +25,7 @@
 
 ## 构建和打包策略
 
-构建、打包、生成校验清单和发布均由 GitHub Actions 执行。主分支推送、Pull Request 和手动运行 [CI](../.github/workflows/ci.yml) 共用一套流程。它执行工作区、前端和宿主测试，打包 Linux x64、Windows x64 和 macOS Universal 的桌面程序与 CLI，再下载成品校验归档并验证 Windows 安装、重启以及 macOS 的 arm64/x86_64 通用程序。macOS Intel runner 检查两种 CPU 架构切片均存在，并在 x86_64 上运行 CLI、worker 和桌面启动验收。Apple Silicon 原生运行仍待 ARM runner 验证。临时 CLI 演示输出保留一天。
+构建、打包、生成校验清单和发布均由 GitHub Actions 执行。主分支推送、Pull Request 和手动运行 [CI](../.github/workflows/ci.yml) 共用一套流程。它执行工作区、前端和宿主测试，打包 Linux x64、Arch Linux x86_64、Windows x64 和 macOS Universal 的桌面程序与 CLI，再下载成品校验归档并验证 Windows 安装、重启以及 macOS 的 arm64/x86_64 通用程序。Arch 包在 `archlinux:base-devel` 容器中由 Actions 生成。macOS Intel runner 检查两种 CPU 架构切片均存在，并在 x86_64 上运行 CLI、worker 和桌面启动验收。Apple Silicon 原生运行仍待 ARM runner 验证。临时 CLI 演示输出保留一天。
 
 1. 重新打包可在 Actions 选择 CI → Run workflow。也可手动运行 [Package release artifacts](../.github/workflows/release.yml)，留空 `tag` 时使用所选分支或标签的提交。填写 `tag` 时按已有标签解析并固定提交，复用 CI 的构建与测试。默认只生成 Actions 产物。
 2. 在同一次运行中下载 `medPAstation-checksums`。清单覆盖 Windows、Linux 和 macOS 独立程序、NSIS、DEB、三个 CLI 压缩包、macOS DMG 和两份合成 WAV。把这些文件与 `SHA256SUMS` 放在同一目录后可运行 `sha256sum -c SHA256SUMS`。Windows 沙箱验收包单独提供内部校验清单。
