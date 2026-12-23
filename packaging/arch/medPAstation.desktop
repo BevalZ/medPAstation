@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=medPAstation
+Comment=Local clinical review demo workstation
+Exec=medpastation-desktop
+Terminal=false
+Categories=Office;MedicalSoftware;
