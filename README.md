@@ -6,6 +6,15 @@ medPAstation 是一款面向医生个人的本地优先临床复盘工作站，�
 
 桌面样机默认打开本地演示工作区，界面标有「演示数据 / 模拟处理」。R05 支持导入配套的合成 WAV、按转写行回听和预览当前文档的引用计数。转写内容来自[虚构文本](fixtures/lines.tsv)，音频只含提示音。模拟任务由独立子进程执行。真实转写、旧库迁移和分享文件生成留待后续阶段。
 
+### 试用逐行复盘（开发版）
+
+点击「打开门诊复诊样例」或左侧「门诊复诊 · 血压随访」。这份 12 行合成对话可直接复盘，仅含文字。所有批注请使用虚构内容。
+
+1. 搜索「头晕」，点击第 6 行。对照「这周没有头晕」和待核对引用「这周有头晕」。
+2. 选择证据方向，按需勾选「医生确认」「加入待办」，填写人工批注，点击「保存复盘」。原文匹配由核心按引用逐条判断，人工选择按行保存。
+3. 清空搜索，点击「待办」回查。搜索可匹配当日文档标题、原话和已保存的批注。取消「加入待办」并保存即可移出列表。
+4. 切换文档时可通过「草稿」找回未保存的编辑。草稿只在当前窗口保留，退出前逐行保存。重启可恢复已保存的选择和复盘内容。
+
 ## 试用 R05 桌面样机
 
 在 [GitHub Actions](https://github.com/BevalZ/medPAstation/actions/workflows/ci.yml) 选择通过的 CI 运行，从同一次运行的 Artifacts 下载对应系统的桌面包和 `medPAstation-demo-wav`，分别解压。升级前关闭应用，备份下文的 `demo-v1` 目录。
@@ -14,7 +23,7 @@ medPAstation 是一款面向医生个人的本地优先临床复盘工作站，�
 | --- | --- | --- |
 | Windows x64 | `medPAstation-desktop-windows-latest` | 运行 `bundle/nsis/` 下的安装器。已安装 WebView2 时也可直接启动 `medpastation-desktop.exe` |
 | Linux x64 | `medPAstation-desktop-ubuntu-latest` | 兼容系统使用 `bundle/deb/` 下的安装包。已有 GTK 3 和 WebKitGTK 4.1 的系统可给 `medpastation-desktop` 添加执行权限后直接运行 |
-| Arch Linux x86_64 | `medPAstation-arch-x86_64` | 从同一次 CI 下载 `medpastation-0.1.0-1-x86_64.pkg.tar.zst`，使用 `sudo pacman -U` 安装。包依赖 `gtk3`、`webkit2gtk-4.1` 和 `libayatana-appindicator` |
+| Arch Linux x86_64 | `medPAstation-arch-x86_64` | 解压后使用 `sudo pacman -U ./medpastation-0.1.0-2-x86_64.pkg.tar.zst` 安装主包。包依赖 `gtk3`、`webkit2gtk-4.1` 和 `libayatana-appindicator` |
 | macOS Universal | `medPAstation-desktop-macos-universal` | 在 Apple Silicon（M 系列）或 Intel Mac 上打开 DMG，将 `medPAstation.app` 拖入 Applications。包内同时包含 `arm64` 和 `x86_64` |
 
 Windows 启动先检测 WebView2。检测失败时，系统对话框会提示重新运行随附离线运行时的安装包。演示工作区无需 DSH、账号或模型密钥。
@@ -49,6 +58,8 @@ Windows 默认目录为 `%LOCALAPPDATA%\com.medpastation.desktop\demo-v1`。Linu
 应用通过 `writer.lock` 的操作系统文件锁限制写入者。锁文件可在退出后保留，进程关闭会释放锁。位置和任务事件共同保存在 `manifest.json`，每次先同步同目录暂存文件再原子替换。遇到写入失败时，界面会显示错误并允许重试。清单损坏或版本未知时，应用保留原文件并停止加载。
 
 R05 可读取 R04 清单。导入时宿主逐字节核对配套提示音，只在清单中保存日期、文档 ID 和修订的关联。重启时使用对应的内置音频。R04 无法读取带 `tones_v1` 的清单。回退前关闭应用，保留当前目录副本，再从升级前备份还原整个 `demo-v1` 目录。桌面依赖支持标准库文件锁的 Rust 1.89+。
+
+逐行复盘版可读取 R04、R05 的清单。保存的人工批注以明文写入本地清单。旧版遇到含 `reviews_v1` 的清单或新增门诊文档的选择和任务时会拒绝加载，回退时请使用升级前备份。
 
 ## 命令行与核心验收
 
