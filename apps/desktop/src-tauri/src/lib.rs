@@ -6,7 +6,7 @@ use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use store::{Outcome, Result, Selection, Store, Task};
+use store::{Outcome, Result, Review, Selection, Store, Task};
 use tauri::Manager;
 use worker::Worker;
 
@@ -99,12 +99,20 @@ impl Desktop {
 }
 
 #[derive(Serialize)]
+struct QuoteCheck {
+    quote: String,
+    matched: bool,
+}
+
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TranscriptLine {
     id: u64,
     start_ms: u64,
     end_ms: u64,
     text: String,
+    citations: Vec<QuoteCheck>,
+    review: Review,
 }
 
 #[derive(Serialize)]
@@ -132,35 +140,56 @@ struct RuntimeStatus {
 
 #[tauri::command]
 fn load_demo_workspace(desktop: tauri::State<'_, Desktop>) -> Result<DemoWorkspace> {
-    desktop.with(|session| Ok(workspace(session.store.documents(), session.store.selection().clone())))
+    desktop.with(|session| workspace(session.store.documents(), session.store.selection().clone(),
+        |position| session.store.review(position).cloned().unwrap_or_default()))
 }
 
-fn workspace(fixture: &[clinical_core::Document], selection: Selection) -> DemoWorkspace {
-    let documents = fixture
-        .iter()
-        .zip(["普通文档", "特别录音"])
-        .map(|(document, label)| DemoDocument {
-            id: document.source().doc().into(),
-            label,
-            revision: document.source().revision(),
-            lines: document
-                .lines()
-                .iter()
-                .map(|line| TranscriptLine {
-                    id: line.id,
-                    start_ms: line.start_ms,
-                    end_ms: line.end_ms,
-                    text: line.text.clone(),
-                })
-                .collect(),
-        })
-        .collect();
-    DemoWorkspace {
+fn workspace(
+    fixture: &[clinical_core::Document],
+    selection: Selection,
+    review: impl Fn(&Selection) -> Review,
+) -> Result<DemoWorkspace> {
+    let mut documents = Vec::new();
+    for document in fixture {
+        let source = document.source();
+        let label = match source.doc() {
+            "main" => "普通文档",
+            "special-demo" => "特别录音",
+            "follow-up" => "门诊复诊 · 血压随访",
+            _ => return Err("InvalidFixture"),
+        };
+        let quotes = clinical_demo::demo_citations(document).map_err(|_| "InvalidFixture")?;
+        let mut lines = Vec::new();
+        for line in document.lines() {
+            let citations = quotes.iter().filter(|quote| quote.line_id == line.id)
+                .map(|citation| QuoteCheck {
+                    quote: citation.quote.into(),
+                    matched: matches!(document.check(citation), clinical_core::Check::Matched { .. }),
+                }).collect();
+            lines.push(TranscriptLine {
+                id: line.id,
+                start_ms: line.start_ms,
+                end_ms: line.end_ms,
+                text: line.text.clone(),
+                citations,
+                review: review(&Selection {
+                    date: source.date().into(),
+                    document_id: source.doc().into(),
+                    revision: source.revision(),
+                    line_id: line.id,
+                }),
+            });
+        }
+        documents.push(DemoDocument {
+            id: source.doc().into(), label, revision: source.revision(), lines,
+        });
+    }
+    Ok(DemoWorkspace {
         date: fixture[0].source().date().into(),
         source: "演示数据",
         documents,
         selection,
-    }
+    })
 }
 
 #[tauri::command]
@@ -171,6 +200,11 @@ fn runtime_status() -> RuntimeStatus {
 #[tauri::command]
 fn save_selection(desktop: tauri::State<'_, Desktop>, selection: Selection) -> Result<()> {
     desktop.with(|session| session.store.select(selection))
+}
+
+#[tauri::command]
+fn save_review(desktop: tauri::State<'_, Desktop>, selection: Selection, review: Review) -> Result<()> {
+    desktop.with(|session| session.store.save_review(selection, review))
 }
 
 #[tauri::command]
@@ -233,6 +267,7 @@ pub fn run() {
             load_demo_workspace,
             runtime_status,
             save_selection,
+            save_review,
             import_demo_wav,
             load_demo_audio,
             preview_document,
@@ -259,9 +294,12 @@ mod tests {
         let selection = Selection {
             date: "2030-01-02".into(), document_id: "main".into(), revision: 1, line_id: 1,
         };
-        let workspace = workspace(&docs, selection);
+        let workspace = workspace(&docs, selection, |_| Review::default()).unwrap();
         assert_eq!(workspace.date, "2030-01-02");
-        assert_eq!(workspace.documents.len(), 2);
+        assert_eq!(workspace.documents.len(), 3);
+        let follow_up = &workspace.documents[2];
+        assert!(!follow_up.lines[5].citations[0].matched);
+        assert!(follow_up.lines[3].citations[0].matched);
         let main = &workspace.documents[0];
         let special = &workspace.documents[1];
         assert_eq!(main.lines[0].id, special.lines[0].id);

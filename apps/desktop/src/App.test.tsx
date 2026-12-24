@@ -16,6 +16,18 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("desktop review shell", () => {
+  it("keeps a disputed citation visible after a doctor's independent confirmation", async () => {
+    vi.spyOn(desktop, "saveReview").mockResolvedValue(undefined);
+    render(<App />);
+    await screen.findByText("待核对 · 记录完成");
+    fireEvent.click(screen.getByLabelText("医生确认"));
+    fireEvent.click(screen.getByText("保存复盘"));
+    await screen.findByText("复盘已保存");
+    expect(screen.getByText("待核对 · 记录完成")).toBeTruthy();
+    expect(screen.getByText("原文相符 · 稍后复核")).toBeTruthy();
+    expect((screen.getByLabelText("证据方向") as HTMLSelectElement).value).toBe("Unassessed");
+  });
+
   it("searches across documents and opens the exact row without changing it on input arrows", async () => {
     render(<App />);
     const search = await screen.findByRole("searchbox");

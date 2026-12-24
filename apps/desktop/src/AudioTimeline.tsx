@@ -25,10 +25,16 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(selected?.startMs ?? 0);
   const input = useRef<HTMLInputElement>(null);
+  const activeButton = useRef<HTMLButtonElement>(null);
   const player = useRef<LinePlayer | null>(null);
   const activeLine = useRef(selected?.id);
   const request = useRef(0);
   const tone = doc.id === "main" ? "440 Hz" : "660 Hz";
+  const textOnly = doc.id === "follow-up";
+
+  useLayoutEffect(() => {
+    activeButton.current?.scrollIntoView?.({ block: "nearest" });
+  }, [selection]);
 
   useLayoutEffect(() => () => {
     request.current++;
@@ -47,7 +53,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
   }, [selected]);
 
   useEffect(() => {
-    if (!saved || bytes !== undefined) return;
+    if (textOnly || !saved || bytes !== undefined) return;
     let active = true;
     loadAudio(selection).then((audio) => {
       if (active) setBytes(audio);
@@ -58,7 +64,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
       }
     });
     return () => { active = false; };
-  }, [saved, bytes, selection]);
+  }, [saved, bytes, selection, textOnly]);
 
   async function importFile(file: File) {
     const token = ++request.current;
@@ -109,14 +115,23 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
         {!selected && <p>当前文档暂无转写</p>}
         {doc.lines.map((line) => (
           <button key={line.id} onClick={() => chooseLine(line)} aria-pressed={line.id === selected?.id}
+            ref={line.id === selected?.id ? activeButton : undefined}
             className={line.id === selected?.id ? "transcript-line active" : "transcript-line"}>
             <span className="timestamp">{formatTime(line.startMs)}</span>
-            <span className="line-body">{line.text}</span>
+            <span className="line-body">
+              <span>{line.text}</span>
+              <span className="line-badges">
+                {line.citations.some(item => !item.matched) && <span className="disputed">引用疑点</span>}
+                {line.review.confirmed && <span>已确认</span>}
+                {line.review.todo && <span>待办</span>}
+                {line.review.note.trim() && <span>有批注</span>}
+              </span>
+            </span>
             <span className="line-id">第 {line.id} 行</span>
           </button>
         ))}
       </div>
-      <section aria-label="合成音频" className="audio-panel">
+      {textOnly ? <div className="text-only">文字样例 · 无配套音频</div> : <section aria-label="合成音频" className="audio-panel">
         {bytes && selected ? (
           <>
             <div className="audio-title">合成音 · {tone} · 第 {selected.id} 行</div>
@@ -150,7 +165,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
           </div>
         )}
         {error && <p role="alert">{error}</p>}
-      </section>
+      </section>}
     </>
   );
 }

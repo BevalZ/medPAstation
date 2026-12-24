@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { DemoWorkspace, RuntimeStatus, Selection, Task } from "./types";
+import type { DemoWorkspace, Review, RuntimeStatus, Selection, Task } from "./types";
 
 export async function loadDemoWorkspace() {
   return invoke<DemoWorkspace>("load_demo_workspace");
@@ -11,6 +11,10 @@ export async function loadRuntimeStatus() {
 
 export async function saveSelection(selection: Selection) {
   return invoke<void>("save_selection", { selection });
+}
+
+export function saveReview(selection: Selection, review: Review) {
+  return invoke<void>("save_review", { selection, review });
 }
 
 export function importWav(selection: Selection, bytes: number[]) {

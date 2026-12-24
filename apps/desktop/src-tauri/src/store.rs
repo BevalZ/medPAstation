@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 pub type Result<T> = std::result::Result<T, &'static str>;
 const MAX_BYTES: u64 = 8 * 1024 * 1024;
-// Two active demo documents can still finish, recover and change cursor at the limit.
+// Active demo documents can still finish, recover and change cursor at the limit.
 const RECOVERY_RESERVE: u64 = 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -18,6 +18,37 @@ pub struct Selection {
     pub document_id: String,
     pub revision: u64,
     pub line_id: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Evidence {
+    #[default]
+    Unassessed,
+    Supports,
+    Against,
+    Unclear,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Review {
+    note: String,
+    evidence: Evidence,
+    confirmed: bool,
+    todo: bool,
+}
+
+impl Review {
+    fn valid(&self) -> bool {
+        self.note.encode_utf16().count() <= 500
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Entry {
+    selection: Selection,
+    review: Review,
 }
 
 #[derive(Serialize)]
@@ -102,6 +133,8 @@ struct Manifest {
     journal: Vec<Change>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     tones_v1: Vec<ToneBinding>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    reviews_v1: Vec<Entry>,
 }
 
 fn latest_job<'a>(queue: &'a JobQueue, document: &str) -> Option<&'a Job> {
@@ -161,7 +194,7 @@ impl Change {
 pub struct Store {
     _lock: File,
     directory: PathBuf,
-    documents: [Document; 2],
+    documents: [Document; 3],
     manifest: Manifest,
     queue: JobQueue,
     limit: u64,
@@ -238,13 +271,23 @@ impl Store {
             },
             journal: Vec::new(),
             tones_v1: Vec::new(),
+            reviews_v1: Vec::new(),
         });
         if manifest.version != 1 || selected_document(&documents, &manifest.selection).is_err() {
             return Err("InvalidManifest");
         }
         for (i, tone) in manifest.tones_v1.iter().enumerate() {
             if manifest.tones_v1[..i].contains(tone)
+                || tone.reference().is_err()
                 || !documents.iter().any(|doc| ToneBinding::for_document(doc) == *tone)
+            {
+                return Err("InvalidManifest");
+            }
+        }
+        for (index, entry) in manifest.reviews_v1.iter().enumerate() {
+            if !entry.review.valid()
+                || selected_document(&documents, &entry.selection).is_err()
+                || manifest.reviews_v1[..index].iter().any(|prior| prior.selection == entry.selection)
             {
                 return Err("InvalidManifest");
             }
@@ -296,6 +339,31 @@ impl Store {
 
     pub fn selection(&self) -> &Selection {
         &self.manifest.selection
+    }
+
+    pub fn review(&self, selection: &Selection) -> Option<&Review> {
+        self.manifest.reviews_v1.iter().find(|entry| entry.selection == *selection)
+            .map(|entry| &entry.review)
+    }
+
+    pub fn save_review(&mut self, selection: Selection, review: Review) -> Result<()> {
+        self.current_document(&selection)?;
+        if !review.valid() {
+            return Err("InvalidReview");
+        }
+        if self.review(&selection).cloned().unwrap_or_default() == review {
+            return Ok(());
+        }
+        let previous = self.manifest.reviews_v1.clone();
+        self.manifest.reviews_v1.retain(|entry| entry.selection != selection);
+        if review != Review::default() {
+            self.manifest.reviews_v1.push(Entry { selection, review });
+        }
+        if let Err(error) = self.persist(self.limit - RECOVERY_RESERVE) {
+            self.manifest.reviews_v1 = previous;
+            return Err(error);
+        }
+        Ok(())
     }
 
     pub fn select(&mut self, selection: Selection) -> Result<()> {

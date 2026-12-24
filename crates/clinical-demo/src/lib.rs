@@ -41,25 +41,35 @@ fn demo_source(doc: &str) -> Result<Source, String> {
     Source::new("2030-01-02", doc, 1).map_err(|err| format!("invalid selection: {err:?}"))
 }
 
-pub fn demo_documents() -> Result<[Document; 2], String> {
+pub fn demo_documents() -> Result<[Document; 3], String> {
     let mut documents = parse_fixture(FIXTURE)?;
     let mut take = |id| {
         documents.remove(&demo_source(id)?).ok_or_else(|| String::from("missing demo document"))
     };
-    Ok([take("main")?, take("special-demo")?])
+    Ok([take("main")?, take("special-demo")?, take("follow-up")?])
 }
 
 /// Both adapters use the same deliberately mixed set of synthetic citations.
-pub fn demo_preview(document: &Document, selected: &Source) -> Result<Preview, String> {
-    let quotes: &[&str] = match document.source().doc() {
-        "main" => &["稍后复核", "记录完成"],
-        "special-demo" => &["记录完成"],
+pub fn demo_citations(document: &Document) -> Result<Vec<Citation<'_>>, String> {
+    let quotes: &[(u64, &str)] = match document.source().doc() {
+        "main" => &[(1, "稍后复核"), (1, "记录完成")],
+        "special-demo" => &[(1, "记录完成")],
+        "follow-up" => &[
+            (4, "132/82 mmHg"),
+            (6, "这周有头晕"),
+            (8, "剂量需要再核对"),
+            (12, "下次带药盒、用药清单和血压记录"),
+        ],
         _ => return Err("unknown demo document".into()),
     };
-    let citations: Vec<_> = quotes
+    Ok(quotes
         .iter()
-        .map(|quote| Citation { source: document.source(), line_id: 1, quote })
-        .collect();
+        .map(|&(line_id, quote)| Citation { source: document.source(), line_id, quote })
+        .collect())
+}
+
+pub fn demo_preview(document: &Document, selected: &Source) -> Result<Preview, String> {
+    let citations = demo_citations(document)?;
     document.preview_for(selected, &citations).map_err(|err| format!("preview: {err:?}"))
 }
 

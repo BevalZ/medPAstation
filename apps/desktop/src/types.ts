@@ -1,10 +1,19 @@
-export type DocumentId = "main" | "special-demo";
+export type DocumentId = "main" | "special-demo" | "follow-up";
+
+export type Review = {
+  note: string;
+  evidence: "Unassessed" | "Supports" | "Against" | "Unclear";
+  todo: boolean;
+  confirmed: boolean;
+};
 
 export type TranscriptLine = {
   id: number;
   startMs: number;
   endMs: number;
   text: string;
+  citations: { quote: string; matched: boolean }[];
+  review: Review;
 };
 
 export type DemoDocument = {

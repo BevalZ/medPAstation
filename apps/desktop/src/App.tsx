@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { loadDemoWorkspace, loadRuntimeStatus, saveSelection } from "./tauri";
+import { loadDemoWorkspace, loadRuntimeStatus, saveReview, saveSelection } from "./tauri";
 import { storageMessage, TaskPanel } from "./TaskPanel";
 import { AudioTimeline, formatTime } from "./AudioTimeline";
 import { Preview } from "./Preview";
-import type { DemoWorkspace, Selection } from "./types";
+import { ReviewEditor, ReviewSearch, reviewKey, type Draft } from "./Review";
+import type { DemoWorkspace, Review, Selection } from "./types";
 
 export function App() {
   const [workspace, setWorkspace] = useState<DemoWorkspace | null>(null);
@@ -11,6 +12,7 @@ export function App() {
   const [saveError, setSaveError] = useState("");
   const [fileError, setFileError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const saves = useRef(Promise.resolve());
   const revision = useRef(0);
   const fileRequest = useRef(0);
@@ -103,8 +105,40 @@ export function App() {
   if (!doc) return <div role="alert" className="loading-state">演示工作区暂无文档</div>;
 
   const selected = doc.lines.find((line) => line.id === workspace.selection.lineId);
+  const selection = workspace.selection;
+  const key = reviewKey(selection);
   const sourceKey = [workspace.date, doc.id, doc.revision].join("/");
   const saved = !saving && !saveError;
+
+  function edit(draft?: Draft) {
+    setDrafts(previous => {
+      const next = { ...previous };
+      if (draft) next[key] = draft;
+      else delete next[key];
+      return next;
+    });
+  }
+
+  function commit(review: Review) {
+    edit({ review, pending: true });
+    // Serialize the review before any subsequent cursor change in the host.
+    saves.current = saves.current.then(async () => {
+      try {
+        await saveReview(selection, review);
+        setWorkspace(current => current && ({
+          ...current,
+          documents: current.documents.map(item => {
+            if (current.date !== selection.date || item.id !== selection.documentId || item.revision !== selection.revision) return item;
+            const lines = item.lines.map(line => line.id === selection.lineId ? { ...line, review } : line);
+            return { ...item, lines };
+          }),
+        }));
+        edit();
+      } catch (reason) {
+        edit({ review, error: storageMessage(reason) });
+      }
+    });
+  }
   return (
     <main className="app-shell">
       <header className="topbar">
@@ -117,6 +151,8 @@ export function App() {
       <div className="demo-banner">
         <strong>{workspace.source} / 模拟处理</strong>
         <span>演示转写为虚构文本。合成 WAV 只含提示音，用于核对时间区间。</span>
+        <button className="text-button" onClick={() => selectDocument(workspace.documents.findIndex(item => item.id === "follow-up"))}
+          hidden={doc.id === "follow-up" || !workspace.documents.some(item => item.id === "follow-up")}>打开门诊复诊样例 →</button>
       </div>
       <section className="workspace-grid" aria-label="临床复盘工作区">
         <aside className="document-panel panel">
@@ -124,6 +160,7 @@ export function App() {
             <div><span className="section-kicker">日期</span><h2>{workspace.date}</h2></div>
             <span className="keyboard-hint">↑ ↓ 切换</span>
           </div>
+          <ReviewSearch workspace={workspace} select={select} drafts={drafts} />
           <div className="document-list" role="listbox" aria-label="文档列表">
             {workspace.documents.map((doc, i) => (
               <button key={doc.id} role="option" aria-selected={i === index} tabIndex={i === index ? 0 : -1}
@@ -131,7 +168,7 @@ export function App() {
                 className={i === index ? "document-card selected" : "document-card"}
                 onClick={() => selectDocument(i)}>
                 <span className="document-title">{doc.label}</span>
-                <span className="document-meta">{doc.lines.length} 行 · 修订 {doc.revision}</span>
+                <span className="document-meta">{doc.lines.length} 行 · 已确认 {doc.lines.filter(line => line.review.confirmed).length} 行 · 修订 {doc.revision}</span>
               </button>
             ))}
           </div>
@@ -172,9 +209,7 @@ export function App() {
               <span className="quote-source">{formatTime(selected.startMs)} – {formatTime(selected.endMs)}</span>
             </div>
           ) : <p>暂无可定位原话</p>}
-          <div className="review-item"><span>原文相符</span><strong>待核对</strong></div>
-          <div className="review-item"><span>证据方向</span><strong>未评估</strong></div>
-          <div className="review-item"><span>医生确认</span><strong>未确认</strong></div>
+          {selected && <ReviewEditor line={selected} draft={drafts[key]} saved={saved} edit={edit} commit={commit} />}
           {saved && <Preview key={sourceKey} label={doc.label} selection={workspace.selection} />}
         </aside>
       </section>
@@ -182,7 +217,8 @@ export function App() {
         {saveError ? <div role="alert">位置未保存。{saveError}
           <button onClick={() => select(workspace.selection)}>重新保存</button>
         </div> : <span aria-live="polite">{saving ? "正在保存位置…" : "位置已保存"}</span>}
-        <span>本地演示工作区 · Tauri 2</span>
+        {Object.keys(drafts).length > 0 && <span>有 {Object.keys(drafts).length} 行草稿，退出前请保存</span>}
+        <span>本地演示工作区 · 逐行复盘</span>
       </footer>
     </main>
   );
