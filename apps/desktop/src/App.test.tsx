@@ -39,7 +39,9 @@ describe("desktop review shell", () => {
     expect(desktop.saveSelection).toHaveBeenCalledWith({ ...demoWorkspace.selection, documentId: "special-demo" });
     fireEvent.change(search, { target: { value: "问题" } });
     fireEvent.click(screen.getByRole("button", { name: /普通文档.*保留问题/ }));
-    await screen.findByText("普通文档 · 第 2 行");
+    await screen.findByText("位置已保存");
+    expect(desktop.saveSelection).toHaveBeenLastCalledWith({ ...demoWorkspace.selection, lineId: 2 });
+    expect(screen.getByRole("button", { name: /00:00.800.*保留问题/, pressed: true })).toBeTruthy();
     fireEvent.change(search, { target: { value: "无法命中" } });
     expect(screen.getByText("没有符合条件的记录")).toBeTruthy();
   });
