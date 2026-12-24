@@ -1,5 +1,16 @@
 # 交接状态 · 2026-12-22
 
+## 开发版逐行复盘验收 · 2026-12-25
+
+- 用户反馈旧包仍近似空壳后，增加了三文档合成工作区。新增 `follow-up` 门诊复诊 / 血压随访样例，共 12 行纯文字演示，继续明确标识“演示数据 / 模拟处理”。普通文档和特别录音的 R05 合成音流程保持可用。
+- 桌面端新增跨文档全文检索，支持标题、演示原话和已保存批注的大小写不敏感子串查询。结果点击后按日期、文档、修订和行号精确定位。新增待办、引用疑点、已确认、有批注、草稿筛选。输入框内方向键不再切换文档。
+- 右栏新增逐行复盘编辑器。原文匹配、证据方向、医生确认、人工批注、待办均为独立字段。待核对引用仍保持待核对，即便医生已确认，避免把人工判断改写成文本匹配。
+- Rust 清单新增可选 `reviews_v1`，完整选择作为键，批注最多 500 个 UTF-16 码元。重复、失效、超长、过期选择拒绝。提交失败回滚，默认复盘移除记录。重启恢复已保存复盘。
+- GitHub Actions 运行 `51617656562` 已通过 Rust、前端 22 项测试、Linux、Windows、macOS Universal、Arch 构建与 Windows 下载验收。Arch 包 artifact `17782306064`，摘要 `sha256:c1bc77ed09f410b0f0ed464ebf1e03d7ac2a10e6dad0cbc02db8cc6fc89847ab`。macOS Intel 远程验收完成，Universal 切片仍包含 arm64 与 x86_64。
+- 本机 Manjaro 已用用户级 Arch 根安装 `medpastation 0.1.0-2`。包主文件 SHA-256 为 `23ab2cfe057b15af644d71dc9e48e88c6b5559ea749caa1ccc64587aa3475158`。在隔离 Xvfb 窗口验证搜索、选择、批注、证据方向、医生确认、待办、重启恢复和待办跳回。窗口截图确认非空白并显示实际功能。
+- 本机真实用户演示清单未被测试改写。验收使用隔离 `XDG_DATA_HOME`，另将用户清单备份为 `~/.local/opt/medPAstation/0.1.0/manifest-before-1fab2e6.json`。当前菜单启动器通过 `systemd-run --user gio launch` 可持续运行。
+- 未验证事项仍是 Apple Silicon 原生执行、签名、公证和干净 Mac 安装。GitHub Actions 在 Intel runner 已完成 Universal 切片检查与 Intel 运行。真实临床数据、旧 Python/O02 接入、模型推理和分享文件继续未启用。
+
 ## Arch Linux x86_64 包与 Linux 白屏修复
 
 - 本机 Manjaro Linux x86_64 之前的 Linux 裸二进制出现空白窗口，日志为 `Failed to create GBM buffer`。已在 Linux 主入口默认设置 `WEBKIT_DISABLE_DMABUF_RENDERER=1`，保留用户显式环境变量。
