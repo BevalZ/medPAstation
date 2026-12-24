@@ -16,6 +16,67 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("desktop review shell", () => {
+  it("searches across documents and opens the exact row without changing it on input arrows", async () => {
+    render(<App />);
+    const search = await screen.findByRole("searchbox");
+    fireEvent.change(search, { target: { value: " 记录 " } });
+    fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(desktop.saveSelection).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: /特别录音.*记录完成/ }));
+    await screen.findByText("位置已保存");
+    expect(desktop.saveSelection).toHaveBeenCalledWith({ ...demoWorkspace.selection, documentId: "special-demo" });
+    fireEvent.change(search, { target: { value: "问题" } });
+    fireEvent.click(screen.getByRole("button", { name: /普通文档.*保留问题/ }));
+    await screen.findByText("普通文档 · 第 2 行");
+    fireEvent.change(search, { target: { value: "无法命中" } });
+    expect(screen.getByText("没有符合条件的记录")).toBeTruthy();
+  });
+
+  it("keeps failed edits scoped, retries and indexes only committed reviews", async () => {
+    const write = vi.spyOn(desktop, "saveReview").mockRejectedValueOnce("StorageFull").mockResolvedValue(undefined);
+    render(<App />);
+    const note = await screen.findByLabelText("人工批注");
+    fireEvent.change(note, { target: { value: "核实日期" } });
+    fireEvent.change(screen.getByLabelText("证据方向"), { target: { value: "Against" } });
+    fireEvent.click(screen.getByLabelText("医生确认"));
+    fireEvent.click(screen.getByLabelText("加入待办"));
+    fireEvent.click(screen.getByText("保存复盘"));
+    expect((await screen.findByRole("alert")).textContent).toContain("磁盘空间不足");
+    expect(screen.getByText(/待办 0/)).toBeTruthy();
+    fireEvent.keyDown(window, { key: "ArrowDown" });
+    await screen.findByText("位置已保存");
+    expect((screen.getByLabelText("人工批注") as HTMLTextAreaElement).value).toBe("");
+    fireEvent.keyDown(window, { key: "ArrowUp" });
+    await screen.findByText("位置已保存");
+    expect(screen.getByDisplayValue("核实日期")).toBeTruthy();
+    fireEvent.click(screen.getByText("保存复盘"));
+    fireEvent.click(await screen.findByText(/待办 1/));
+    expect(write).toHaveBeenLastCalledWith(demoWorkspace.selection, {
+      note: "核实日期", evidence: "Against", confirmed: true, todo: true,
+    });
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "核实日期" } });
+    expect(screen.getByRole("button", { name: /普通文档.*核实日期/ })).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("加入待办"));
+    fireEvent.click(screen.getByText("保存复盘"));
+    await screen.findByText("没有符合条件的记录");
+  });
+
+  it("applies a delayed save only to the original line", async () => {
+    let finish!: () => void;
+    vi.spyOn(desktop, "saveReview").mockReturnValueOnce(new Promise<void>((done) => { finish = done; }));
+    render(<App />);
+    fireEvent.click(await screen.findByLabelText("加入待办"));
+    fireEvent.click(screen.getByText("保存复盘"));
+    fireEvent.click(screen.getByRole("button", { name: /第 2 行/ }));
+    await act(async () => finish());
+    await screen.findByText("普通文档 · 第 2 行");
+    expect((screen.getByLabelText("加入待办") as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByText(/待办 1/));
+    fireEvent.click(screen.getByRole("button", { name: /普通文档.*稍后复核/ }));
+    await screen.findByText("位置已保存");
+    expect((screen.getByLabelText("加入待办") as HTMLInputElement).checked).toBe(true);
+  });
+
   it("ignores a slow bookmark read after a more recent file choice", async () => {
     const reads: FileReader[] = [];
     vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(function (this: FileReader) {

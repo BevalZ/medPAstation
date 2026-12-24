@@ -64,6 +64,18 @@ pub fn demo_preview(document: &Document, selected: &Source) -> Result<Preview, S
 }
 
 #[test]
+fn follow_up_has_traceable_quotes_and_a_negation_to_review() {
+    let docs = demo_documents().unwrap();
+    let doc = docs.iter().find(|doc| doc.source().doc() == "follow-up").unwrap();
+    assert!(doc.lines().len() >= 10);
+    let preview = demo_preview(doc, doc.source()).unwrap();
+    assert_eq!((preview.confirmed, preview.review), (3, 1));
+    for citation in demo_citations(doc).unwrap() {
+        assert!(doc.lines().iter().any(|line| line.id == citation.line_id));
+    }
+}
+
+#[test]
 fn malformed_fixture_reports_row_or_field_without_echoing_text() {
     let header = "date\tdoc\trevision\tline_id\tstart_ms\tend_ms\ttext";
     for (row, reason) in [

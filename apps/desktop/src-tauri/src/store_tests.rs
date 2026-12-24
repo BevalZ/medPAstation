@@ -28,6 +28,57 @@ fn bookmark() -> Selection {
 }
 
 #[test]
+fn reviews_survive_restart_without_crossing_sources_or_overwriting_failed_edits() {
+    let dir = Sandbox::new();
+    let mut store = dir.open();
+    let first = store.selection().clone();
+    let other = Selection { document_id: "special-demo".into(), ..first.clone() };
+    let review = Review { note: "核对演示条目".into(), evidence: Evidence::Against, confirmed: true, todo: true };
+    for stale in [other.clone(), bookmark(), Selection { revision: 3, ..first.clone() },
+                  Selection { date: "2030-01-03".into(), ..first.clone() }] {
+        assert_eq!(store.save_review(stale, review.clone()), Err("InvalidSelection"));
+    }
+    let long = Review { note: "a".repeat(501), ..review.clone() };
+    assert_eq!(store.save_review(first.clone(), long), Err("InvalidReview"));
+    store.save_review(first.clone(), review.clone()).unwrap();
+    store.select(other.clone()).unwrap();
+    assert_eq!(store.review(&other), None);
+    let flag = Review { todo: true, ..Review::default() };
+    store.save_review(other.clone(), flag.clone()).unwrap();
+    store.fail_before_commit = Some(io::ErrorKind::StorageFull);
+    assert_eq!(store.save_review(other.clone(), review.clone()), Err("StorageFull"));
+    assert_eq!(store.review(&other), Some(&flag));
+    drop(store);
+    let mut store = dir.open();
+    assert_eq!(store.review(&first), Some(&review));
+    assert_eq!(store.review(&other), Some(&flag));
+    store.save_review(other.clone(), Review::default()).unwrap();
+    drop(store);
+    assert_eq!(dir.open().review(&other), None);
+}
+
+#[test]
+fn invalid_and_duplicate_reviews_are_rejected_and_old_manifests_still_open() {
+    let dir = Sandbox::new();
+    let path = dir.0.join("manifest.json");
+    drop(dir.open());
+    let mut data: serde_json::Value = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    assert!(data.get("reviews_v1").is_none());
+    let mut store = dir.open();
+    store.save_review(store.selection().clone(), Review { todo: true, ..Review::default() }).unwrap();
+    drop(store);
+    data = serde_json::from_slice(&fs::read(&path).unwrap()).unwrap();
+    let entry = data["reviews_v1"][0].clone();
+    data["reviews_v1"] = serde_json::json!([entry, entry]);
+    fs::write(&path, data.to_string()).unwrap();
+    assert!(matches!(Store::open(dir.0.clone()), Err("InvalidManifest")));
+    data["reviews_v1"] = serde_json::json!([entry]);
+    data["reviews_v1"][0]["selection"]["revision"] = 99.into();
+    fs::write(&path, data.to_string()).unwrap();
+    assert!(matches!(Store::open(dir.0.clone()), Err("InvalidManifest")));
+}
+
+#[test]
 fn task_commands_reject_unsaved_or_stale_selections_before_touching_jobs() {
     let dir = Sandbox::new();
     let mut store = dir.open();
