@@ -121,3 +121,9 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
   .workspace-grid { grid-template-columns: 228px minmax(0, 1fr) 282px; gap: 10px; }
   .panel { padding: 12px; }
 }
+@media (max-width: 920px) {
+  .workspace-grid { grid-template-columns: clamp(196px, 25vw, 228px) minmax(0, 1fr) clamp(218px, 30vw, 282px); }
+  .workspace-grid > .panel { padding: 8px; }
+  .transcript-line { grid-template-columns: 1fr auto; row-gap: 6px; padding: 10px 8px; }
+  .line-body { grid-area: 2 / 1 / auto / -1; overflow-wrap: anywhere; }
+}
