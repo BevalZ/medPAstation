@@ -99,7 +99,6 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
 .footer-status { display: flex; justify-content: space-between; gap: 20px; padding-top: 15px; }
 .task-panel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
 .task-panel .job-status { flex: 1 1 180px; margin: 0; flex-wrap: wrap; }
-.task-panel > [role="alert"] { flex-basis: 100%; }
 .task-panel .primary-button { font-size: 14px; }
 .audio-panel { margin-top: 18px; padding: 14px; background: #f3f8f4; border-radius: 12px; color: #426254; font-size: 13px; }
 .audio-title { margin-bottom: 12px; font-weight: 700; }
@@ -113,7 +112,7 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
 .preview button { width: 100%; }
 .review-panel .review-editor > [role="alert"] { scroll-margin-block-end: 12px; }
 .document-panel { scrollbar-gutter: stable; scroll-padding-block-end: 12px; }
-.preview-body, .preview [role="alert"],
+.preview-body, .preview [role="alert"], .task-panel > [role="alert"],
 .review-panel .review-editor > [role="alert"], .bookmark + [role="alert"] {
   margin: 10px 0 0;
   padding: 10px 12px;
@@ -121,13 +120,15 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
   background: var(--raised, #f5f8f6);
   overflow-wrap: anywhere;
 }
+.task-panel > [role="alert"] { flex-basis: 100%; margin-top: 0; }
 .preview-body { color: #4c635c; font-size: 13px; line-height: 1.6; }
 .preview-body p, .audio-panel p { margin: 8px 0 0; }
 .primary-button:disabled { opacity: .65; cursor: wait; }
 .bookmark { position: relative; display: block; margin-top: 22px; border: 1px solid #b6dec4; border-radius: 9px; padding: 10px; text-align: center; color: #28624f; font-size: 14px; }
 .bookmark input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .bookmark:focus-within { outline: 2px solid #28624f; }
-[role="alert"] { font-size: 14px; color: #99392e; line-height: 1.6; }
+[role="alert"] { font-size: 14px; line-height: 1.6; }
+[role="alert"], .task-panel:has(> [role="alert"]) .job-status strong { color: #99392e; }
 .footer-status button { margin-left: 10px; padding: 3px; border: none; border-radius: 6px; background: transparent; color: #28624f; cursor: pointer; text-decoration: underline; }
 .loading-state, .fatal-state {
   display: grid;
@@ -167,7 +168,7 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
       .disputed, .line-badges .disputed { background: #49371f; color: #ffda9a; }
       .result-note { color: #ffda9a; }
       .job-dot.error { background: #ffaea1; }
-      [role="alert"] { color: #ffaea1; }
+      [role="alert"], .task-panel:has(> [role="alert"]) .job-status strong { color: #ffaea1; }
       .review-editor, .review-search { color: inherit; }
       .review-editor select, .review-editor textarea, .review-search input { background: var(--canvas); border-color: #748780; }
       ::placeholder { color: var(--secondary-text); }
