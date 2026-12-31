@@ -83,6 +83,8 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .filters button:hover { border-color: #82bfa7; }
 .filters button[aria-pressed=true] { background: #28624f; color: white; }
 .results { display: flex; flex-direction: column; max-height: 32vh; margin-bottom: 12px; }
+.results:has(.result-list:empty) .result-count { padding: 8px 6px; border-radius: 8px; background: var(--raised, #f5f8f6); }
+.result-count .text-button { min-height: 28px; padding-inline: 6px; border-radius: 6px; }
 .result-list { overflow: auto; }
 .result { display: grid; text-align: left; width: 100%; padding: 9px 10px; gap: 4px; border: 0; border-bottom: 1px solid #e2ece6; background: none; color: inherit; font-size: 13px; cursor: pointer; }
 .result strong { color: #2b7058; font-size: 12px; }
