@@ -1,11 +1,22 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { previewDocument } from "./tauri";
 import type { Selection } from "./types";
 
 export function Preview({ label, selection }: { label: string; selection: Selection }) {
+  const section = useRef<HTMLElement>(null);
   const [counts, setCounts] = useState<{ confirmed: number; review: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
+
+  useLayoutEffect(() => {
+    const preview = section.current;
+    const panel = preview?.parentElement;
+    if (!preview || !panel || (!counts && !failed)) return;
+    // A slow response must not move someone who resumed editing or scrolled away.
+    if (document.activeElement !== document.body && !preview.contains(document.activeElement)) return;
+    if (preview.getBoundingClientRect().top >= panel.getBoundingClientRect().bottom) return;
+    preview.scrollIntoView({ block: "nearest" });
+  }, [counts, failed]);
 
   async function toggle() {
     if (counts) {
@@ -24,7 +35,7 @@ export function Preview({ label, selection }: { label: string; selection: Select
   }
 
   return (
-    <section className="preview">
+    <section className="preview" ref={section}>
       <button className="secondary-button" onClick={toggle} disabled={loading}
         aria-busy={loading} aria-expanded={!!counts}>
         {loading ? "正在加载预览…" : counts ? "收起预览" : "导出预览"}
