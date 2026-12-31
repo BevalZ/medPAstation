@@ -4,6 +4,7 @@ import type { Selection } from "./types";
 
 export function Preview({ label, selection }: { label: string; selection: Selection }) {
   const section = useRef<HTMLElement>(null);
+  const keyboardTrigger = useRef<HTMLButtonElement | null>(null);
   const [counts, setCounts] = useState<{ confirmed: number; review: number } | null>(null);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -16,13 +17,15 @@ export function Preview({ label, selection }: { label: string; selection: Select
     if (document.activeElement !== document.body && !preview.contains(document.activeElement)) return;
     if (preview.getBoundingClientRect().top >= panel.getBoundingClientRect().bottom) return;
     preview.scrollIntoView({ block: "nearest" });
+    keyboardTrigger.current?.focus({ preventScroll: true });
   }, [counts, failed]);
 
-  async function toggle() {
+  async function toggle(button: HTMLButtonElement) {
     if (counts) {
       setCounts(null);
       return;
     }
+    keyboardTrigger.current = button.matches(":focus-visible") ? button : null;
     setLoading(true);
     setFailed(false);
     try {
@@ -36,7 +39,7 @@ export function Preview({ label, selection }: { label: string; selection: Select
 
   return (
     <section className="preview" ref={section}>
-      <button className="secondary-button" onClick={toggle} disabled={loading}
+      <button className="secondary-button" onClick={event => toggle(event.currentTarget)} disabled={loading}
         aria-busy={loading} aria-expanded={!!counts}>
         {loading ? "正在加载预览…" : counts ? "收起预览" : "导出预览"}
       </button>
