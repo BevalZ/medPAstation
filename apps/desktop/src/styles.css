@@ -48,6 +48,7 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .transcript-line:hover, .transcript-line.active { border-color: #b6dec4; background: #f1faf3; }
 .timestamp { color: var(--secondary-text); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; }
 .line-body { display: grid; gap: 5px; line-height: 1.6; }
+.line-body, .result, .quote-card, .citations { overflow-wrap: anywhere; }
 .quote-card { margin-bottom: 18px; padding: 16px; border-radius: 12px; background: #f3f8f4; }
 .quote-mark { color: #5f8875; font-family: Georgia, serif; font-size: 36px; line-height: .7; }
 .quote-card p { margin: 10px 0 12px; line-height: 1.7; }
@@ -83,7 +84,7 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .results { max-height: 32vh; overflow: auto; margin-bottom: 12px; }
 .result { display: grid; text-align: left; width: 100%; padding: 9px 10px; gap: 4px; border: 0; border-bottom: 1px solid #e2ece6; background: none; color: inherit; font-size: 13px; cursor: pointer; }
 .result strong { color: #2b7058; font-size: 12px; }
-.result-note { color: #79572c; overflow-wrap: anywhere; }
+.result-note { color: #79572c; }
 .result:hover, .result[aria-current=true] { background: #eff9f1; }
 .document-list { padding-top: 10px; border-top: 1px solid #dee7e1; gap: 4px; }
 button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px solid var(--focus-ring, #297456); outline-offset: -2px; }
@@ -171,5 +172,5 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
   .workspace-grid { grid-template-columns: clamp(196px, 25vw, 228px) minmax(0, 1fr) clamp(218px, 30vw, 282px); }
   .workspace-grid > .panel { padding: 8px; }
   .transcript-line { grid-template-columns: 1fr auto; row-gap: 6px; padding: 10px 8px; }
-  .line-body { grid-area: 2 / 1 / auto / -1; overflow-wrap: anywhere; }
+  .line-body { grid-area: 2 / 1 / auto / -1; }
 }
