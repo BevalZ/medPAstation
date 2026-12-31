@@ -9,7 +9,8 @@ import type { DemoWorkspace, Review, Selection } from "./types";
 export function App() {
   const [workspace, setWorkspace] = useState<DemoWorkspace | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [saveError, setSaveError] = useState("");
+  const [saveError, setSaveError] = useState<{ message: string; keyboardRetry: boolean } | null>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
   const [failedBookmark, setFailedBookmark] = useState<number | null>(null);
   const bookmark = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
@@ -35,11 +36,11 @@ export function App() {
     return () => { active = false; };
   }, []);
 
-  const select = useCallback((selection: Selection) => {
+  const select = useCallback((selection: Selection, keyboardRetry = false) => {
     const token = ++revision.current;
     setWorkspace((current) => current && { ...current, selection });
     setFailedBookmark(null);
-    setSaveError("");
+    setSaveError(null);
     setSaving(true);
     // Keep writes in click order. Only the last requested position may change the indicator.
     saves.current = saves.current.then(async () => {
@@ -47,12 +48,18 @@ export function App() {
       try {
         await saveSelection(selection);
       } catch (reason) {
-        if (token === revision.current) setSaveError(storageMessage(reason));
+        if (token === revision.current) setSaveError({ message: storageMessage(reason), keyboardRetry });
       } finally {
         if (token === revision.current) setSaving(false);
       }
     });
   }, []);
+
+  useLayoutEffect(() => {
+    if (saveError?.keyboardRetry && document.activeElement === document.body) {
+      retryButton.current?.focus({ preventScroll: true });
+    }
+  }, [saveError]);
 
   const selectDocument = useCallback((next: number) => {
     const doc = workspace?.documents[next];
@@ -228,8 +235,10 @@ export function App() {
         </aside>
       </section>
       <footer className="footer-status">
-        {saveError ? <div role="alert">位置未保存。{saveError}
-          <button onClick={() => select(workspace.selection)}>重新保存</button>
+        {saveError ? <div role="alert">位置未保存。{saveError.message}
+          <button ref={retryButton} onClick={event => select(workspace.selection, event.currentTarget.matches(":focus-visible"))}>
+            重新保存
+          </button>
         </div> : <span aria-live="polite">{saving ? "正在保存位置…" : "位置已保存"}</span>}
         {Object.keys(drafts).length > 0 && <span>有 {Object.keys(drafts).length} 行草稿，退出前请保存</span>}
         <span>本地演示工作区 · 逐行复盘</span>

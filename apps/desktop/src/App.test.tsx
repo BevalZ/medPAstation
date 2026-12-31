@@ -275,6 +275,38 @@ describe("desktop review shell", () => {
     expect(desktop.currentJob).toHaveBeenLastCalledWith(special);
   });
 
+  it("keeps keyboard focus on a failed position retry", async () => {
+    vi.mocked(desktop.saveSelection).mockRejectedValueOnce("StorageFull").mockRejectedValueOnce("StorageFull");
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: /第 2 行/ }));
+    const retry = await screen.findByRole("button", { name: "重新保存" });
+    retry.focus();
+    fireEvent.click(retry);
+    const next = await screen.findByRole("button", { name: "重新保存" });
+    expect(document.activeElement === next).toBe(true);
+    expect(desktop.saveSelection).toHaveBeenCalledTimes(2);
+    fireEvent.click(next);
+    await screen.findByText("位置已保存");
+    expect(desktop.saveSelection).toHaveBeenLastCalledWith({ ...demoWorkspace.selection, lineId: 2 });
+  });
+
+  it("does not leave search when a position retry fails late", async () => {
+    let fail!: () => void;
+    vi.mocked(desktop.saveSelection).mockRejectedValueOnce("StorageFull")
+      .mockImplementationOnce(() => new Promise<void>((_, reject) => { fail = () => reject("Busy"); }));
+    render(<App />);
+    const search = await screen.findByRole("searchbox");
+    fireEvent.click(screen.getByRole("button", { name: /第 2 行/ }));
+    const retry = await screen.findByRole("button", { name: "重新保存" });
+    retry.focus();
+    fireEvent.click(retry);
+    await screen.findByText("正在保存位置…");
+    search.focus();
+    await act(async () => fail());
+    await screen.findByRole("button", { name: "重新保存" });
+    expect(document.activeElement === search).toBe(true);
+  });
+
   it("shows interrupted jobs on restart and only retries on request", async () => {
     vi.mocked(desktop.currentJob).mockResolvedValue({ id: 1, state: "Interrupted", parent: null });
     const start = vi.spyOn(desktop, "runMockTranscription").mockResolvedValue({ id: 2, state: "Succeeded", parent: 1 });
