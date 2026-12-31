@@ -54,7 +54,7 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .quote-card p { margin: 10px 0 12px; line-height: 1.7; }
 .review-editor, .review-search { font-size: 14px; color: #344f47; }
 .review-editor fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
-.review-editor select, .review-editor textarea, .review-search input { background: white; color: inherit; border: 1px solid #bfd2ca; border-radius: 8px; padding: 8px 10px; font: inherit; }
+.review-editor select, .review-editor textarea, .review-search input { background: white; color: inherit; border: 1px solid #82978e; border-radius: 8px; padding: 8px 10px; font: inherit; }
 .review-search input, .review-editor textarea { width: 100%; }
 .review-editor textarea { resize: vertical; margin: 6px 0; line-height: 1.5; }
 .review-editor select { min-width: 120px; }
