@@ -212,6 +212,36 @@ describe("desktop review shell", () => {
     expect(screen.queryByText(/private/)).toBeNull();
   });
 
+  it("distinguishes an unreadable task from an idle one until refresh succeeds", async () => {
+    let finish!: () => void;
+    vi.mocked(desktop.currentJob).mockRejectedValueOnce("Busy")
+      .mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(null); }));
+    render(<App />);
+    const refresh = await screen.findByRole("button", { name: "刷新任务" });
+    expect(screen.getByRole("status").textContent).toBe("状态未确认");
+    expect(screen.getByRole("alert").textContent).toContain("读取任务失败");
+    fireEvent.click(refresh);
+    expect(screen.getByRole("status").textContent).toBe("正在同步");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => finish());
+    expect(screen.getByRole("status").textContent).toBe("空闲");
+    expect(desktop.currentJob).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not present the previous task as current after a failed request", async () => {
+    vi.mocked(desktop.currentJob).mockResolvedValueOnce({ id: 7, state: "Succeeded", parent: null })
+      .mockResolvedValueOnce({ id: 8, state: "Succeeded", parent: null });
+    const start = vi.spyOn(desktop, "runMockTranscription").mockRejectedValueOnce("StorageFull");
+    render(<App />);
+    fireEvent.click(await screen.findByRole("button", { name: "运行模拟转写" }));
+    const refresh = await screen.findByRole("button", { name: "刷新任务" });
+    expect(screen.getByRole("status").textContent).toBe("状态未确认");
+    fireEvent.click(refresh);
+    await screen.findByText("mock-main #8");
+    expect(screen.getByRole("status").textContent).toContain("模拟完成");
+    expect(start).toHaveBeenCalledTimes(1);
+  });
+
   it("cancels only the active task for this document", async () => {
     vi.mocked(desktop.currentJob).mockResolvedValue({ id: 7, state: "Running", parent: null });
     const cancel = vi.spyOn(desktop, "cancelMockTranscription")
