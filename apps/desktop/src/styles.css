@@ -44,6 +44,7 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .job-status { display: flex; align-items: center; gap: 8px; min-height: 38px; margin-bottom: 13px; padding: 10px 12px; border-radius: 10px; color: var(--secondary-text); background: #f5f8f6; font-size: 12px; }
 .job-status strong { color: #2f5145; }
 .job-dot { width: 8px; height: 8px; border-radius: 50%; background: #50a77d; }
+.job-dot.pending { background: var(--secondary-text); }
 .job-dot.error { background: #b8584d; }
 .transcript-line { display: grid; grid-template-columns: 72px 1fr auto; gap: 10px; align-items: baseline; padding: 14px 12px; border-color: #edf1ee; }
 .transcript-line:hover, .transcript-line.active { border-color: #b6dec4; background: #f1faf3; }

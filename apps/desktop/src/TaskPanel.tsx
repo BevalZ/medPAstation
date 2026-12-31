@@ -91,10 +91,11 @@ export function TaskPanel({ selection }: { selection: Selection }) {
   if (running) action = "取消任务";
   if (error) action = "刷新任务";
   const status = error ? "状态未确认" : task ? labels[task.state] : "空闲";
+  const failed = error || task?.state === "Failed";
   return (
     <div className="task-panel">
       <div className="job-status" role="status">
-        <span className={error || task?.state === "Failed" ? "job-dot error" : "job-dot"} />
+        <span className={pending ? "job-dot pending" : failed ? "job-dot error" : "job-dot"} />
         <strong>{pending ? "正在同步" : status}</strong>
         {!error && task && <span>mock-{selection.documentId} #{task.id}{task.parent && " · 重试自 #" + task.parent}</span>}
       </div>
