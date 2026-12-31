@@ -44,7 +44,7 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .job-status strong { color: #2f5145; }
 .job-dot { width: 8px; height: 8px; border-radius: 50%; background: #50a77d; }
 .job-dot.error { background: #b8584d; }
-.transcript-line { display: grid; grid-template-columns: 72px 1fr auto; gap: 10px; align-items: start; padding: 14px 12px; border-color: #edf1ee; }
+.transcript-line { display: grid; grid-template-columns: 72px 1fr auto; gap: 10px; align-items: baseline; padding: 14px 12px; border-color: #edf1ee; }
 .transcript-line:hover, .transcript-line.active { border-color: #b6dec4; background: #f1faf3; }
 .timestamp { color: var(--secondary-text); font-variant-numeric: tabular-nums; font-size: 12px; font-weight: 700; }
 .line-body { display: grid; gap: 5px; line-height: 1.6; }
