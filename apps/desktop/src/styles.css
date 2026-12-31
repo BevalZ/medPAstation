@@ -83,7 +83,8 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
 .primary-button:focus-visible, .filters button[aria-pressed=true]:focus-visible { outline-color: currentColor; outline-offset: -4px; }
 .footer-status { display: flex; justify-content: space-between; gap: 20px; padding-top: 15px; }
 .task-panel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
-.task-panel .job-status { flex: 1; margin: 0; flex-wrap: wrap; }
+.task-panel .job-status { flex: 1 1 180px; margin: 0; flex-wrap: wrap; }
+.task-panel > [role="alert"] { flex-basis: 100%; }
 .task-panel .primary-button { font-size: 14px; }
 .audio-panel { margin-top: 18px; padding: 14px; background: #f3f8f4; border-radius: 12px; color: #426254; font-size: 13px; }
 .audio-title { margin-bottom: 12px; font-weight: 700; }
