@@ -28,7 +28,13 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .document-card, .transcript-line { width: 100%; border: 1px solid transparent; border-radius: 12px; color: inherit; background: transparent; text-align: left; cursor: pointer; }
 .document-card { display: grid; gap: 5px; padding: 13px; }
 .document-card:hover, .document-card.selected { border-color: #b6dec4; background: #eff9f1; }
-.document-card.selected { box-shadow: inset 3px 0 #3e9670; }
+.document-card.selected, .transcript-line.active, .result[aria-current=true] { box-shadow: inset 3px 0 var(--accent, #297456); }
+@media (forced-colors: active) {
+  .document-card.selected .document-title, .transcript-line.active .timestamp, .result[aria-current=true] strong {
+    text-decoration: underline;
+    text-underline-offset: .2em;
+  }
+}
 .document-title { font-weight: 700; }
 .keyboard-hint, .document-meta, .line-id, .quote-source, .footer-status { color: var(--secondary-text); font-size: 12px; }
 .primary-button { border: 0; border-radius: 9px; padding: 9px 12px; cursor: pointer; font-weight: 700; }
@@ -75,7 +81,7 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .filters button:hover { border-color: #82bfa7; }
 .filters button[aria-pressed=true] { background: #28624f; color: white; }
 .results { max-height: 32vh; overflow: auto; margin-bottom: 12px; }
-.result { display: grid; text-align: left; width: 100%; padding: 9px 6px; gap: 4px; border: 0; border-bottom: 1px solid #e2ece6; background: none; color: inherit; font-size: 13px; cursor: pointer; }
+.result { display: grid; text-align: left; width: 100%; padding: 9px 10px; gap: 4px; border: 0; border-bottom: 1px solid #e2ece6; background: none; color: inherit; font-size: 13px; cursor: pointer; }
 .result strong { color: #2b7058; font-size: 12px; }
 .result-note { color: #79572c; overflow-wrap: anywhere; }
 .result:hover, .result[aria-current=true] { background: #eff9f1; }
@@ -139,7 +145,6 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
       .document-list, .result, .transcript-line { border-color: var(--edge); }
       .document-card:hover, .document-card.selected, .transcript-line:hover, .transcript-line.active,
       .result:hover, .result[aria-current=true] { background: var(--selected); border-color: #588e78; }
-      .document-card.selected { box-shadow: inset 3px 0 var(--accent); }
       .status-pill, .matched, .line-badges span { background: var(--selected); color: var(--accent); }
       .disputed, .line-badges .disputed { background: #49371f; color: #ffda9a; }
       .result-note { color: #ffda9a; }
