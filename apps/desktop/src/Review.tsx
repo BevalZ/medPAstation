@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { DemoWorkspace, Review, Selection, TranscriptLine } from "./types";
 
 export function reviewKey(selection: Selection) {
@@ -66,6 +66,7 @@ type SearchProps = {
 
 export function ReviewSearch({ workspace, drafts, select }: SearchProps) {
   const search = useRef<HTMLInputElement>(null);
+  const resultList = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
   function clearSearch() {
@@ -75,6 +76,10 @@ export function ReviewSearch({ workspace, drafts, select }: SearchProps) {
   }
 
   const term = query.trim().toLowerCase();
+  useLayoutEffect(() => {
+    if (resultList.current) resultList.current.scrollTop = 0;
+  }, [term, filter]);
+
   const rows = workspace.documents.flatMap(doc => doc.lines.map(line => ({
     doc, line, selection: { date: workspace.date, documentId: doc.id, revision: doc.revision, lineId: line.id },
   })));
@@ -107,7 +112,7 @@ export function ReviewSearch({ workspace, drafts, select }: SearchProps) {
         <span aria-live="polite">{results.length ? results.length + " 条结果" : "没有符合条件的记录"}</span>
         <button className="text-button" onClick={clearSearch}>清空</button>
       </div>
-      <div className="result-list">
+      <div ref={resultList} className="result-list">
         {results.map(({ doc, line, selection }) => (
           <button key={reviewKey(selection)} className="result" aria-current={reviewKey(selection) === reviewKey(workspace.selection)}
             onClick={() => select(selection)}>
