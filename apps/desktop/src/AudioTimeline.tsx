@@ -33,7 +33,25 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
   const textOnly = doc.id === "follow-up";
 
   useLayoutEffect(() => {
-    activeButton.current?.scrollIntoView?.({ block: "nearest" });
+    const button = activeButton.current;
+    const list = button?.parentElement;
+    if (!button || !list) return;
+    button.scrollIntoView?.({ block: "nearest" });
+    if (typeof ResizeObserver === "undefined") return;
+
+    // Late task or audio controls can shrink the list. Keep only a previously visible row in view.
+    let height = list.getBoundingClientRect().height;
+    const observer = new ResizeObserver(() => {
+      const bounds = list.getBoundingClientRect();
+      const lost = height - bounds.height;
+      height = bounds.height;
+      if (lost <= 0 || (list.contains(document.activeElement) && document.activeElement !== button)) return;
+      const row = button.getBoundingClientRect();
+      const clipped = row.bottom - bounds.bottom;
+      if (row.height <= height && clipped > 0 && clipped <= lost + 1) list.scrollTop += clipped;
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
   }, [selection]);
 
   useLayoutEffect(() => () => {

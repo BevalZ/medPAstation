@@ -82,6 +82,32 @@ it("pauses, seeks and resumes within the selected line", async () => {
   await waitFor(() => expect(start).toHaveBeenLastCalledWith(0, 0.5, 0.3));
 });
 
+it("keeps a visible line in a shrinking timeline without following one scrolled away", async () => {
+  let resize = () => {};
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(callback: () => void) { resize = callback; }
+    observe() {}
+    disconnect() {}
+  });
+  render(<App />);
+  const line = await screen.findByRole("button", { name: /第 1 行/, pressed: true });
+  const list = line.parentElement!;
+  const bounds = vi.spyOn(list, "getBoundingClientRect");
+  const row = vi.spyOn(line, "getBoundingClientRect");
+  bounds.mockReturnValue(new DOMRect(0, 100, 400, 240));
+  row.mockReturnValue(new DOMRect(0, 280, 400, 60));
+  resize();
+  bounds.mockReturnValue(new DOMRect(0, 100, 400, 180));
+  resize();
+  expect(list.scrollTop).toBe(60);
+  list.scrollTop = 0;
+  bounds.mockReturnValue(new DOMRect(0, 100, 400, 140));
+  resize();
+  expect(list.scrollTop).toBe(0);
+  expect(desktop.saveSelection).not.toHaveBeenCalled();
+  expect(start).not.toHaveBeenCalled();
+});
+
 it("shows a single pending preview and clears its error while retrying", async () => {
   let finish!: (counts: { confirmed: number; review: number }) => void;
   const preview = vi.spyOn(desktop, "previewDocument").mockRejectedValueOnce("Busy")
