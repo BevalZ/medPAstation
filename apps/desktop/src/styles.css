@@ -107,7 +107,7 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
 .audio-time { margin-top: 5px; text-align: right; font-variant-numeric: tabular-nums; }
 .secondary-button { background: white; color: #28624f; border: 1px solid #a7cfb6; padding: 8px 12px; border-radius: 9px; cursor: pointer; font-size: 14px; }
 .secondary-button:enabled:hover, .bookmark:hover { background: #e4f4e8; }
-.secondary-button:disabled { opacity: .65; cursor: wait; }
+.secondary-button:disabled { opacity: .65; cursor: default; }
 .preview { padding-top: 18px; scroll-margin-block-end: 12px; }
 .preview button { width: 100%; }
 .review-panel .review-editor > [role="alert"] { scroll-margin-block-end: 12px; }
