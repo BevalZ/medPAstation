@@ -16,10 +16,15 @@ type EditorProps = {
 };
 
 export function ReviewEditor({ line, draft, saved, edit, commit }: EditorProps) {
+  const note = useRef<HTMLTextAreaElement>(null);
   const value = draft?.review ?? line.review;
   const hasReview = value.note || value.confirmed || value.todo || value.evidence !== "Unassessed";
   function change(patch: Partial<Review>) {
     edit({ review: { ...value, ...patch } });
+  }
+  function discard() {
+    edit();
+    note.current?.focus();
   }
   return <section className="review-editor" aria-label="逐行复盘">
     <div className="citations">
@@ -46,11 +51,11 @@ export function ReviewEditor({ line, draft, saved, edit, commit }: EditorProps) 
           onChange={event => change({ todo: event.target.checked })} />加入待办</label>
       </div>
       <label htmlFor="review-note">人工批注</label>
-      <textarea id="review-note" rows={3} maxLength={500} value={value.note}
+      <textarea ref={note} id="review-note" rows={3} maxLength={500} value={value.note}
         placeholder="仅填写演示内容，最多 500 字" onChange={event => change({ note: event.target.value })} />
       <div className="review-actions">
         <button className="primary-button" disabled={!draft} onClick={() => commit(value)}>保存复盘</button>
-        {draft && <button className="text-button" onClick={() => edit()}>撤销修改</button>}
+        {draft && <button className="text-button" onClick={discard}>撤销修改</button>}
         <span aria-live="polite">{draft?.pending ? "保存中…" : draft ? "草稿未保存" : hasReview ? "复盘已保存" : ""}</span>
       </div>
     </fieldset>

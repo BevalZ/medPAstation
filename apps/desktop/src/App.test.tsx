@@ -61,6 +61,21 @@ describe("desktop review shell", () => {
     expect(desktop.saveSelection).not.toHaveBeenCalled();
   });
 
+  it("returns keyboard focus to the note when discarding an edit", async () => {
+    const write = vi.spyOn(desktop, "saveReview").mockResolvedValue(undefined);
+    render(<App />);
+    const note = await screen.findByLabelText<HTMLTextAreaElement>("人工批注");
+    fireEvent.change(note, { target: { value: "演示草稿" } });
+    const discard = screen.getByRole("button", { name: "撤销修改" });
+    discard.focus();
+    fireEvent.click(discard);
+    expect(document.activeElement).toBe(note);
+    expect(note.value).toBe("");
+    fireEvent.keyDown(note, { key: "ArrowLeft" });
+    expect(desktop.saveSelection).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("keeps failed edits scoped, retries and indexes only committed reviews", async () => {
     const write = vi.spyOn(desktop, "saveReview").mockRejectedValueOnce("StorageFull").mockResolvedValue(undefined);
     render(<App />);
