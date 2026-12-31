@@ -17,6 +17,18 @@ type EditorProps = {
 
 export function ReviewEditor({ line, draft, saved, edit, commit }: EditorProps) {
   const note = useRef<HTMLTextAreaElement>(null);
+  const submitted = useRef<HTMLButtonElement | null>(null);
+  const error = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    const button = submitted.current;
+    if (!button || draft?.pending) return;
+    submitted.current = null;
+    if (!error.current || (document.activeElement !== document.body && document.activeElement !== button)) return;
+    const panel = button.closest(".review-panel");
+    if (!panel || button.getBoundingClientRect().top >= panel.getBoundingClientRect().bottom) return;
+    error.current.scrollIntoView?.({ block: "nearest" });
+  }, [draft]);
+
   const value = draft?.review ?? line.review;
   const hasReview = value.note || value.confirmed || value.todo || value.evidence !== "Unassessed";
   function change(patch: Partial<Review>) {
@@ -54,12 +66,15 @@ export function ReviewEditor({ line, draft, saved, edit, commit }: EditorProps) 
       <textarea ref={note} id="review-note" rows={3} maxLength={500} value={value.note}
         placeholder="仅填写演示内容，最多 500 字" onChange={event => change({ note: event.target.value })} />
       <div className="review-actions">
-        <button className="primary-button" disabled={!draft} onClick={() => commit(value)}>保存复盘</button>
+        <button className="primary-button" disabled={!draft} onClick={event => {
+          submitted.current = event.currentTarget;
+          commit(value);
+        }}>保存复盘</button>
         {draft && <button className="text-button" onClick={discard}>撤销修改</button>}
         <span aria-live="polite">{draft?.pending ? "保存中…" : draft ? "草稿未保存" : hasReview ? "复盘已保存" : ""}</span>
       </div>
     </fieldset>
-    {draft?.error && <p role="alert">复盘未保存。{draft.error}</p>}
+    {draft?.error && <p ref={error} role="alert">复盘未保存。{draft.error}</p>}
   </section>;
 }
 
