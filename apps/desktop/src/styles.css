@@ -30,7 +30,8 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .document-card:hover, .document-card.selected { border-color: #b6dec4; background: #eff9f1; }
 .document-card.selected, .transcript-line.active, .result[aria-current=true] { box-shadow: inset 3px 0 var(--accent, #297456); }
 @media (forced-colors: active) {
-  .document-card.selected .document-title, .transcript-line.active .timestamp, .result[aria-current=true] strong {
+  .document-card.selected .document-title, .transcript-line.active .timestamp,
+  .result[aria-current=true] strong, .filters button[aria-pressed=true] {
     text-decoration: underline;
     text-underline-offset: .2em;
   }
