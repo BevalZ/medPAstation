@@ -10,7 +10,8 @@ export function App() {
   const [workspace, setWorkspace] = useState<DemoWorkspace | null>(null);
   const [loadError, setLoadError] = useState("");
   const [saveError, setSaveError] = useState("");
-  const [fileError, setFileError] = useState("");
+  const [failedBookmark, setFailedBookmark] = useState<number | null>(null);
+  const bookmark = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const saves = useRef(Promise.resolve());
@@ -37,7 +38,7 @@ export function App() {
   const select = useCallback((selection: Selection) => {
     const token = ++revision.current;
     setWorkspace((current) => current && { ...current, selection });
-    setFileError("");
+    setFailedBookmark(null);
     setSaveError("");
     setSaving(true);
     // Keep writes in click order. Only the last requested position may change the indicator.
@@ -59,12 +60,23 @@ export function App() {
     select({ date: workspace.date, documentId: doc.id, revision: doc.revision, lineId: doc.lines[0].id });
   }, [index, workspace, select]);
 
+  useLayoutEffect(() => {
+    const group = bookmark.current;
+    const panel = group?.parentElement;
+    if (!failedBookmark || !group || !panel) return;
+    if (document.activeElement !== document.body && !group.contains(document.activeElement)) return;
+    if (group.getBoundingClientRect().top < panel.getBoundingClientRect().bottom) {
+      group.scrollIntoView?.({ block: "nearest" });
+    }
+  }, [failedBookmark]);
+
   function openBookmark(file: File) {
     const request = ++fileRequest.current;
+    setFailedBookmark(null);
     const token = revision.current;
     const current = () => request === fileRequest.current && token === revision.current;
     const invalid = () => {
-      if (current()) setFileError("书签无效或已过期，请选择当前演示工作区的 JSON 书签。");
+      if (current()) setFailedBookmark(request);
     };
     if (!workspace || file.size > 1024 || !file.name.toLowerCase().endsWith(".json")) return invalid();
     const reader = new FileReader();
@@ -172,15 +184,17 @@ export function App() {
               </button>
             ))}
           </div>
-          <label className="bookmark">
-            打开演示书签
-            <input type="file" accept=".json" onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = "";
-              if (file) openBookmark(file);
-            }} />
-          </label>
-          {fileError && <p role="alert">{fileError}</p>}
+          <div ref={bookmark}>
+            <label className="bookmark">
+              打开演示书签
+              <input type="file" accept=".json" onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) openBookmark(file);
+              }} />
+            </label>
+            {failedBookmark && <p key={failedBookmark} role="alert">书签无效或已过期，请选择当前演示工作区的 JSON 书签。</p>}
+          </div>
         </aside>
         <section className="transcript-panel panel">
           <div className="panel-heading">

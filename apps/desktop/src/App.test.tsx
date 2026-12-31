@@ -178,6 +178,23 @@ describe("desktop review shell", () => {
     expect(desktop.saveSelection).toHaveBeenCalledWith(demoWorkspace.selection);
   });
 
+  it("clears a stale bookmark error while reading the next file and reports a repeat failure", async () => {
+    const reads: FileReader[] = [];
+    vi.spyOn(FileReader.prototype, "readAsText").mockImplementation(function (this: FileReader) {
+      reads.push(this);
+    });
+    render(<App />);
+    const input = await screen.findByLabelText("打开演示书签");
+    const choose = (name: string) => fireEvent.change(input, { target: { files: [new File(["{}"], name)] } });
+    choose("demo.txt");
+    expect(screen.getByRole("alert").textContent).toContain("书签无效");
+    choose("demo.json");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await act(async () => { reads[0].dispatchEvent(new ProgressEvent("error")); });
+    expect(screen.getByRole("alert").textContent).toContain("书签无效");
+    expect(desktop.saveSelection).not.toHaveBeenCalled();
+  });
+
   it("opens only a current demo bookmark and discards the filename", async () => {
     render(<App />);
     const input = await screen.findByLabelText("打开演示书签");
