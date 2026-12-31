@@ -97,7 +97,17 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
 .bookmark:focus-within { outline: 2px solid #28624f; }
 [role="alert"] { font-size: 14px; color: #99392e; line-height: 1.6; }
 .footer-status button { margin-left: 10px; border: none; background: transparent; color: #28624f; cursor: pointer; text-decoration: underline; }
-.loading-state, .fatal-state { display: grid; min-height: 100vh; place-items: center; color: #63706e; background: #f5f7f4; }
+.loading-state, .fatal-state {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  padding: 24px;
+  text-align: center;
+  color: #63706e;
+  background: #f5f7f4;
+}
 .fatal-state { color: #a54d46; }
 @media (max-width: 1120px) {
   .app-shell { padding: 14px; }
