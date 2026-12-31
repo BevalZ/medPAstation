@@ -46,6 +46,21 @@ describe("desktop review shell", () => {
     expect(screen.getByText("没有符合条件的记录")).toBeTruthy();
   });
 
+  it("returns focus to search after clearing both the query and filter", async () => {
+    render(<App />);
+    const search = await screen.findByRole("searchbox");
+    const filter = screen.getByRole("button", { name: /待办 0/ });
+    fireEvent.change(search, { target: { value: "记录" } });
+    fireEvent.click(filter);
+    const clear = screen.getByRole("button", { name: "清空" });
+    clear.focus();
+    fireEvent.click(clear);
+    expect(document.activeElement === search).toBe(true);
+    expect((search as HTMLInputElement).value).toBe("");
+    expect(filter.getAttribute("aria-pressed")).toBe("false");
+    expect(desktop.saveSelection).not.toHaveBeenCalled();
+  });
+
   it("keeps failed edits scoped, retries and indexes only committed reviews", async () => {
     const write = vi.spyOn(desktop, "saveReview").mockRejectedValueOnce("StorageFull").mockResolvedValue(undefined);
     render(<App />);

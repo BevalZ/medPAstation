@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { DemoWorkspace, Review, Selection, TranscriptLine } from "./types";
 
 export function reviewKey(selection: Selection) {
@@ -65,8 +65,15 @@ type SearchProps = {
 };
 
 export function ReviewSearch({ workspace, drafts, select }: SearchProps) {
+  const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("");
+  function clearSearch() {
+    setQuery("");
+    setFilter("");
+    search.current?.focus();
+  }
+
   const term = query.trim().toLowerCase();
   const rows = workspace.documents.flatMap(doc => doc.lines.map(line => ({
     doc, line, selection: { date: workspace.date, documentId: doc.id, revision: doc.revision, lineId: line.id },
@@ -85,7 +92,7 @@ export function ReviewSearch({ workspace, drafts, select }: SearchProps) {
     return !term || [row.line.text, row.line.review.note, row.doc.label].some(text => text.toLowerCase().includes(term));
   });
   return <section className="review-search" aria-label="当日复盘">
-    <input type="search" aria-label="搜索全文和批注" placeholder="搜索全文和批注" value={query}
+    <input ref={search} type="search" aria-label="搜索全文和批注" placeholder="搜索全文和批注" value={query}
       onChange={event => setQuery(event.target.value)} />
     <div className="filters">
       {filters.map(item => (
@@ -98,7 +105,7 @@ export function ReviewSearch({ workspace, drafts, select }: SearchProps) {
     {(term || filter) && <div className="results">
       <div className="result-count">
         <span aria-live="polite">{results.length ? results.length + " 条结果" : "没有符合条件的记录"}</span>
-        <button className="text-button" onClick={() => { setQuery(""); setFilter(""); }}>清空</button>
+        <button className="text-button" onClick={clearSearch}>清空</button>
       </div>
       {results.map(({ doc, line, selection }) => (
         <button key={reviewKey(selection)} className="result" aria-current={reviewKey(selection) === reviewKey(workspace.selection)}
