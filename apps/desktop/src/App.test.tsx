@@ -94,6 +94,25 @@ describe("desktop review shell", () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it("keeps keyboard retry available after a failed save and returns to the note on success", async () => {
+    const write = vi.spyOn(desktop, "saveReview").mockRejectedValueOnce("StorageFull").mockResolvedValue(undefined);
+    render(<App />);
+    const note = await screen.findByLabelText("人工批注");
+    fireEvent.change(note, { target: { value: "演示草稿" } });
+    const save = screen.getByRole("button", { name: "保存复盘" });
+    vi.spyOn(save.closest("aside")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 324, 480));
+    save.focus();
+    fireEvent.click(save);
+    save.blur();
+    await screen.findByRole("alert");
+    expect(document.activeElement === save).toBe(true);
+    fireEvent.click(save);
+    await screen.findByText("复盘已保存");
+    expect(document.activeElement === note).toBe(true);
+    expect(write).toHaveBeenCalledTimes(2);
+    expect(desktop.saveSelection).not.toHaveBeenCalled();
+  });
+
   it("keeps failed edits scoped, retries and indexes only committed reviews", async () => {
     const write = vi.spyOn(desktop, "saveReview").mockRejectedValueOnce("StorageFull").mockResolvedValue(undefined);
     render(<App />);

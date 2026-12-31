@@ -17,16 +17,21 @@ type EditorProps = {
 
 export function ReviewEditor({ line, draft, saved, edit, commit }: EditorProps) {
   const note = useRef<HTMLTextAreaElement>(null);
-  const submitted = useRef<HTMLButtonElement | null>(null);
+  const submitted = useRef<{ button: HTMLButtonElement; keyboard: boolean } | null>(null);
   const error = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
-    const button = submitted.current;
-    if (!button || draft?.pending) return;
+    if (!submitted.current || draft?.pending) return;
+    const { button, keyboard } = submitted.current;
     submitted.current = null;
-    if (!error.current || (document.activeElement !== document.body && document.activeElement !== button)) return;
+    if (document.activeElement !== document.body && document.activeElement !== button) return;
     const panel = button.closest(".review-panel");
     if (!panel || button.getBoundingClientRect().top >= panel.getBoundingClientRect().bottom) return;
-    error.current.scrollIntoView?.({ block: "nearest" });
+    if (error.current) {
+      error.current.scrollIntoView?.({ block: "nearest" });
+      if (keyboard) button.focus({ preventScroll: true });
+    } else if (keyboard) {
+      note.current?.focus();
+    }
   }, [draft]);
 
   const value = draft?.review ?? line.review;
@@ -67,7 +72,8 @@ export function ReviewEditor({ line, draft, saved, edit, commit }: EditorProps) 
         placeholder="仅填写演示内容，最多 500 字" onChange={event => change({ note: event.target.value })} />
       <div className="review-actions">
         <button className="primary-button" disabled={!draft} onClick={event => {
-          submitted.current = event.currentTarget;
+          const button = event.currentTarget;
+          submitted.current = { button, keyboard: button.matches(":focus-visible") };
           commit(value);
         }}>保存复盘</button>
         {draft && <button className="text-button" onClick={discard}>撤销修改</button>}
