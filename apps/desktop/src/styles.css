@@ -78,7 +78,8 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .text-button:hover { text-decoration: underline; }
 .demo-banner .text-button { margin-left: auto; font-weight: bold; }
 .filters { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
-.filters button { padding: 5px 8px; background: #f1f5f3; color: #39574e; font-size: 12px; border: 1px solid transparent; border-radius: 6px; cursor: pointer; }
+.filters button { flex: 1 0 auto; padding: 5px 2px; background: #f1f5f3; color: #39574e; font-size: 12px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.filters button:nth-child(-n+2) { flex-basis: 40%; }
 .filters button:hover { border-color: #82bfa7; }
 .filters button[aria-pressed=true] { background: #28624f; color: white; }
 .results { display: flex; flex-direction: column; max-height: 32vh; margin-bottom: 12px; }
