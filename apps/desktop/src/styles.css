@@ -74,7 +74,7 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .result:hover, .result[aria-current=true] { background: #eff9f1; }
 .document-list { padding-top: 10px; border-top: 1px solid #dee7e1; gap: 4px; }
 button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px solid #297456; outline-offset: -2px; }
-.primary-button:focus-visible { outline-color: currentColor; outline-offset: -4px; }
+.primary-button:focus-visible, .filters button[aria-pressed=true]:focus-visible { outline-color: currentColor; outline-offset: -4px; }
 .footer-status { display: flex; justify-content: space-between; gap: 20px; padding-top: 15px; }
 .task-panel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
 .task-panel .job-status { flex: 1; margin: 0; flex-wrap: wrap; }
