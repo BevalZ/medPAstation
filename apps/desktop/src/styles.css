@@ -74,7 +74,7 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .transcript-panel { display: flex; flex-direction: column; }
 .transcript-list { min-height: 120px; overflow: auto; align-content: start; }
 .text-only { padding-top: 12px; }
-.text-button { padding: 3px; border: none; background: none; color: #236a50; cursor: pointer; }
+.text-button { padding: 3px; border: none; border-radius: 6px; background: none; color: #236a50; cursor: pointer; }
 .text-button:enabled:hover { text-decoration: underline; }
 .review-actions .text-button:disabled { opacity: .65; }
 .demo-banner .text-button { margin-left: auto; font-weight: bold; }
