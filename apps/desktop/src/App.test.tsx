@@ -46,6 +46,24 @@ describe("desktop review shell", () => {
     expect(screen.getByText("没有符合条件的记录")).toBeTruthy();
   });
 
+  it("shows the new quote from the top without moving focus or losing the previous draft", async () => {
+    render(<App />);
+    const note = await screen.findByLabelText("人工批注");
+    const panel = () => screen.getByText("当前原话").closest("aside")!;
+    panel().scrollTop = 180;
+    fireEvent.change(note, { target: { value: "演示草稿" } });
+    expect(panel().scrollTop).toBe(180);
+    const next = screen.getByRole("button", { name: /第 2 行/ });
+    next.focus();
+    fireEvent.click(next);
+    await screen.findByText("位置已保存");
+    expect(panel().scrollTop).toBe(0);
+    expect(document.activeElement).toBe(next);
+    fireEvent.click(screen.getByRole("button", { name: /第 1 行/ }));
+    await screen.findByText("位置已保存");
+    expect(screen.getByDisplayValue("演示草稿")).toBeTruthy();
+  });
+
   it("returns focus to search after clearing both the query and filter", async () => {
     render(<App />);
     const search = await screen.findByRole("searchbox");

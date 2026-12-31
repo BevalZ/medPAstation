@@ -197,7 +197,7 @@ export function App() {
           )}
           <AudioTimeline key={sourceKey} doc={doc} selection={workspace.selection} saved={saved} select={select} />
         </section>
-        <aside className="review-panel panel">
+        <aside key={key} className="review-panel panel">
           <div className="panel-heading">
             <div><span className="section-kicker">引用与核对</span><h2>当前原话</h2></div>
           </div>
@@ -210,7 +210,7 @@ export function App() {
             </div>
           ) : <p>暂无可定位原话</p>}
           {selected && <ReviewEditor line={selected} draft={drafts[key]} saved={saved} edit={edit} commit={commit} />}
-          {saved && <Preview key={sourceKey} label={doc.label} selection={workspace.selection} />}
+          {saved && <Preview label={doc.label} selection={workspace.selection} />}
         </aside>
       </section>
       <footer className="footer-status">
