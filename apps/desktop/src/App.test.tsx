@@ -242,6 +242,40 @@ describe("desktop review shell", () => {
     expect(start).toHaveBeenCalledTimes(1);
   });
 
+  async function focusTaskRefresh() {
+    render(<App />);
+    const refresh = await screen.findByRole("button", { name: "刷新任务" });
+    vi.spyOn(refresh.closest(".transcript-panel")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 480, 480));
+    vi.spyOn(refresh, "getBoundingClientRect").mockReturnValue(new DOMRect(340, 80, 90, 38));
+    refresh.focus();
+    return refresh;
+  }
+
+  it("keeps a failed task refresh reachable from the keyboard without restarting the task", async () => {
+    vi.mocked(desktop.currentJob).mockRejectedValueOnce("Busy").mockRejectedValueOnce("Busy");
+    const refresh = await focusTaskRefresh();
+    fireEvent.click(refresh);
+    refresh.blur();
+    await screen.findByRole("alert");
+    expect(document.activeElement === refresh).toBe(true);
+    fireEvent.click(refresh);
+    await screen.findByText("空闲");
+    expect(desktop.currentJob).toHaveBeenCalledTimes(3);
+  });
+
+  it("leaves focus in search when a task refresh fails late", async () => {
+    let fail!: () => void;
+    vi.mocked(desktop.currentJob).mockRejectedValueOnce("Busy")
+      .mockImplementationOnce(() => new Promise((_, reject) => { fail = () => reject("Busy"); }));
+    const refresh = await focusTaskRefresh();
+    fireEvent.click(refresh);
+    const search = screen.getByRole("searchbox");
+    search.focus();
+    await act(async () => fail());
+    await screen.findByRole("alert");
+    expect(document.activeElement === search).toBe(true);
+  });
+
   it("cancels only the active task for this document", async () => {
     vi.mocked(desktop.currentJob).mockResolvedValue({ id: 7, state: "Running", parent: null });
     const cancel = vi.spyOn(desktop, "cancelMockTranscription")

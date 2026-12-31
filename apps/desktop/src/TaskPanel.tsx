@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cancelMockTranscription, currentJob, runMockTranscription } from "./tauri";
 import type { Selection, Task } from "./types";
 
@@ -23,6 +23,7 @@ export function TaskPanel({ selection }: { selection: Selection }) {
   const [task, setTask] = useState<Task | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(true);
+  const keyboardTrigger = useRef<HTMLButtonElement | null>(null);
   const running = task?.state === "Running" || task?.state === "Queued";
   const retry = task && ["Failed", "Interrupted", "Cancelled"].includes(task.state);
 
@@ -56,7 +57,20 @@ export function TaskPanel({ selection }: { selection: Selection }) {
     return () => { active = false; window.clearTimeout(timer); };
   }, [selection, task, running, pending, error]);
 
-  async function update() {
+  useLayoutEffect(() => {
+    if (pending) return;
+    const button = keyboardTrigger.current;
+    keyboardTrigger.current = null;
+    if (!error || !button || document.activeElement !== document.body) return;
+    const panel = button.closest(".transcript-panel");
+    if (!panel) return;
+    const bounds = panel.getBoundingClientRect();
+    const rect = button.getBoundingClientRect();
+    if (rect.bottom > bounds.top && rect.top < bounds.bottom) button.focus({ preventScroll: true });
+  }, [pending, error]);
+
+  async function update(button: HTMLButtonElement) {
+    keyboardTrigger.current = button.matches(":focus-visible") ? button : null;
     setPending(true);
     try {
       let result: Task | null;
@@ -84,7 +98,7 @@ export function TaskPanel({ selection }: { selection: Selection }) {
         <strong>{pending ? "正在同步" : status}</strong>
         {!error && task && <span>mock-{selection.documentId} #{task.id}{task.parent && " · 重试自 #" + task.parent}</span>}
       </div>
-      <button className="primary-button" onClick={update} disabled={pending}>
+      <button className="primary-button" onClick={event => update(event.currentTarget)} disabled={pending}>
         {pending ? "同步中…" : action}
       </button>
       {!pending && error && <div role="alert">{error}</div>}
