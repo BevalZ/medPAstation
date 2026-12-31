@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { loadDemoWorkspace, loadRuntimeStatus, saveReview, saveSelection } from "./tauri";
 import { storageMessage, TaskPanel } from "./TaskPanel";
 import { AudioTimeline, formatTime } from "./AudioTimeline";
@@ -82,7 +82,7 @@ export function App() {
     reader.readAsText(file);
   }
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const count = workspace?.documents.length ?? 0;
     if (!count) return;
     function onKeyDown(event: KeyboardEvent) {
