@@ -105,7 +105,7 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
 .audio-controls input[type="range"] { flex: 1; accent-color: #28624f; cursor: pointer; }
 .audio-time { margin-top: 5px; text-align: right; font-variant-numeric: tabular-nums; }
 .secondary-button { background: white; color: #28624f; border: 1px solid #a7cfb6; padding: 8px 12px; border-radius: 9px; cursor: pointer; font-size: 14px; }
-.secondary-button:enabled:hover { background: #e4f4e8; }
+.secondary-button:enabled:hover, .bookmark:hover { background: #e4f4e8; }
 .secondary-button:disabled { opacity: .65; cursor: wait; }
 .preview { padding-top: 18px; scroll-margin-block-end: 12px; }
 .preview button { width: 100%; }
@@ -171,7 +171,7 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
       ::placeholder { color: var(--secondary-text); }
       .flags input, .audio-controls input[type="range"] { accent-color: var(--accent); }
       .filters button, .secondary-button, .bookmark { background: var(--raised); border-color: #60746c; color: #d2dfda; }
-      .filters button:hover, .secondary-button:enabled:hover { background: var(--selected); border-color: var(--accent); }
+      .filters button:hover, .secondary-button:enabled:hover, .bookmark:hover { background: var(--selected); border-color: var(--accent); }
       .primary-button, .filters button[aria-pressed=true] { background: var(--accent); color: #12372b; }
       .primary-button:enabled:hover { background: #b3efd5; }
       .bookmark:focus-within { outline-color: var(--accent); }
