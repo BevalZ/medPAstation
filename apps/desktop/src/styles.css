@@ -1,4 +1,10 @@
-:root { font-family: "Noto Sans SC", "DM Sans", sans-serif; color: #1d2929; background: #f5f7f4; font-synthesis: none; }
+:root {
+  --secondary-text: #596d67;
+  font-family: "Noto Sans SC", "DM Sans", sans-serif;
+  color: #1d2929;
+  background: #f5f7f4;
+  font-synthesis: none;
+}
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; }
 button { font: inherit; }
@@ -6,7 +12,7 @@ button { font: inherit; }
 .topbar, .workspace-grid, .footer-status, .demo-banner { width: 100%; max-width: 1560px; margin: 0 auto; }
 .topbar { display: flex; align-items: center; justify-content: space-between; padding-bottom: 12px; }
 .topbar > div:first-child { display: flex; flex-direction: row-reverse; align-items: baseline; gap: 16px; }
-.eyebrow, .section-kicker { margin: 0 0 6px; color: #5e7c73; font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+.eyebrow, .section-kicker { margin: 0 0 6px; color: var(--secondary-text); font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
 h1, h2, p { margin-top: 0; }
 h1 { margin-bottom: 0; font-size: 24px; letter-spacing: -.04em; }
 h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
@@ -23,20 +29,20 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .document-card:hover, .document-card.selected { border-color: #b6dec4; background: #eff9f1; }
 .document-card.selected { box-shadow: inset 3px 0 #3e9670; }
 .document-title { font-weight: 700; }
-.keyboard-hint, .document-meta, .line-id, .quote-source, .footer-status { color: #596d67; font-size: 12px; }
+.keyboard-hint, .document-meta, .line-id, .quote-source, .footer-status { color: var(--secondary-text); font-size: 12px; }
 .primary-button { border: 0; border-radius: 9px; padding: 9px 12px; cursor: pointer; font-weight: 700; }
 .primary-button { color: white; background: #2f7a5c; }
 .primary-button:hover { background: #27694f; }
-.job-status { display: flex; align-items: center; gap: 8px; min-height: 38px; margin-bottom: 13px; padding: 10px 12px; border-radius: 10px; color: #6e7d78; background: #f5f8f6; font-size: 12px; }
+.job-status { display: flex; align-items: center; gap: 8px; min-height: 38px; margin-bottom: 13px; padding: 10px 12px; border-radius: 10px; color: var(--secondary-text); background: #f5f8f6; font-size: 12px; }
 .job-status strong { color: #2f5145; }
 .job-dot { width: 8px; height: 8px; border-radius: 50%; background: #50a77d; }
 .job-dot.error { background: #b8584d; }
 .transcript-line { display: grid; grid-template-columns: 72px 1fr auto; gap: 10px; align-items: start; padding: 14px 12px; border-color: #edf1ee; }
 .transcript-line:hover, .transcript-line.active { border-color: #b6dec4; background: #f1faf3; }
-.timestamp { color: #5f8875; font-family: "DM Sans", sans-serif; font-size: 12px; font-weight: 700; }
+.timestamp { color: var(--secondary-text); font-family: "DM Sans", sans-serif; font-size: 12px; font-weight: 700; }
 .line-body { display: grid; gap: 5px; line-height: 1.6; }
 .quote-card { margin-bottom: 18px; padding: 16px; border-radius: 12px; background: #f3f8f4; }
-.quote-mark { color: #71a68c; font-family: Georgia, serif; font-size: 36px; line-height: .7; }
+.quote-mark { color: #5f8875; font-family: Georgia, serif; font-size: 36px; line-height: .7; }
 .quote-card p { margin: 10px 0 12px; line-height: 1.7; }
 .review-editor, .review-search { font-size: 14px; color: #344f47; }
 .review-editor fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
@@ -48,7 +54,7 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .flags { margin: 14px 0; }
 .flags label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .flags input { accent-color: #28624f; height: 16px; width: 16px; margin: 0; }
-.review-actions span, .text-only, .result-count { font-size: 12px; color: #596d67; }
+.review-actions span, .text-only, .result-count { font-size: 12px; color: var(--secondary-text); }
 .review-actions .primary-button:disabled { cursor: default; }
 .citations { margin-bottom: 14px; display: grid; gap: 6px; font-size: 13px; color: #63706e; }
 .citations div { padding: 7px 10px; border-radius: 6px; }
