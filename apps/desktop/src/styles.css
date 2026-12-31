@@ -110,7 +110,9 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
 .preview { padding-top: 18px; scroll-margin-block-end: 12px; }
 .preview button { width: 100%; }
 .review-panel .review-editor > [role="alert"] { scroll-margin-block-end: 12px; }
-.preview-body, .preview [role="alert"], .review-panel .review-editor > [role="alert"] {
+.document-panel { scroll-padding-block-end: 12px; }
+.preview-body, .preview [role="alert"],
+.review-panel .review-editor > [role="alert"], .bookmark + [role="alert"] {
   margin: 10px 0 0;
   padding: 10px 12px;
   border-radius: 10px;
