@@ -109,7 +109,8 @@ button:focus-visible, textarea:focus, select:focus, input:focus { outline: 2px s
 .secondary-button:disabled { opacity: .65; cursor: wait; }
 .preview { padding-top: 18px; scroll-margin-block-end: 12px; }
 .preview button { width: 100%; }
-.preview-body, .preview [role="alert"] {
+.review-panel .review-editor > [role="alert"] { scroll-margin-block-end: 12px; }
+.preview-body, .preview [role="alert"], .review-panel .review-editor > [role="alert"] {
   margin: 10px 0 0;
   padding: 10px 12px;
   border-radius: 10px;
