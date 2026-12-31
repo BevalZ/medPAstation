@@ -17,14 +17,13 @@ h2 { margin-bottom: 0; font-size: 18px; letter-spacing: -.02em; }
 .workspace-grid { display: grid; flex: 1; min-height: 0; grid-template-columns: 260px minmax(0, 1fr) 324px; gap: 16px; }
 .panel { min-height: 0; overflow: auto; padding: 18px; border: 1px solid #dbe5df; border-radius: 14px; background: white; box-shadow: 0 6px 20px rgba(37, 67, 57, .04); }
 .panel-heading { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.keyboard-hint { color: #84928e; font-size: 11px; }
 .document-list, .transcript-list { display: grid; gap: 10px; }
 .document-card, .transcript-line { width: 100%; border: 1px solid transparent; border-radius: 12px; color: inherit; background: transparent; text-align: left; cursor: pointer; }
 .document-card { display: grid; gap: 5px; padding: 13px; }
 .document-card:hover, .document-card.selected { border-color: #b6dec4; background: #eff9f1; }
 .document-card.selected { box-shadow: inset 3px 0 #3e9670; }
 .document-title { font-weight: 700; }
-.document-meta, .line-id, .quote-source, .footer-status { color: #596d67; font-size: 12px; }
+.keyboard-hint, .document-meta, .line-id, .quote-source, .footer-status { color: #596d67; font-size: 12px; }
 .primary-button { border: 0; border-radius: 9px; padding: 9px 12px; cursor: pointer; font-weight: 700; }
 .primary-button { color: white; background: #2f7a5c; }
 .primary-button:hover { background: #27694f; }
