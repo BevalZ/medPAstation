@@ -25,8 +25,9 @@ export function Preview({ label, selection }: { label: string; selection: Select
 
   return (
     <section className="preview">
-      <button className="secondary-button" onClick={toggle} disabled={loading} aria-expanded={!!counts}>
-        {counts ? "收起预览" : "导出预览"}
+      <button className="secondary-button" onClick={toggle} disabled={loading}
+        aria-busy={loading} aria-expanded={!!counts}>
+        {loading ? "正在加载预览…" : counts ? "收起预览" : "导出预览"}
       </button>
       {failed && <p role="alert">无法预览，请核对当前文档和修订后重试。</p>}
       {counts && <div className="preview-body">

@@ -82,6 +82,27 @@ it("pauses, seeks and resumes within the selected line", async () => {
   await waitFor(() => expect(start).toHaveBeenLastCalledWith(0, 0.5, 0.3));
 });
 
+it("shows a single pending preview and clears its error while retrying", async () => {
+  let finish!: (counts: { confirmed: number; review: number }) => void;
+  const preview = vi.spyOn(desktop, "previewDocument").mockRejectedValueOnce("Busy")
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  render(<App />);
+  const button = await screen.findByRole("button", { name: "导出预览" });
+  fireEvent.click(button);
+  await screen.findByRole("alert");
+  fireEvent.click(button);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(button.textContent).toBe("正在加载预览…");
+  expect(button.getAttribute("aria-busy")).toBe("true");
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(button);
+  expect(preview).toHaveBeenCalledTimes(2);
+  await act(async () => finish({ confirmed: 1, review: 1 }));
+  expect(button.getAttribute("aria-busy")).toBe("false");
+  expect(button.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByText("原文相符 1 条 · 待核对 1 条")).toBeTruthy();
+});
+
 it("discards an old audio load and a delayed preview after switching documents", async () => {
   let finish!: (value: number[]) => void;
   let preview!: (value: { confirmed: number; review: number }) => void;
