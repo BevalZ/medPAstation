@@ -107,14 +107,16 @@ export function ReviewSearch({ workspace, drafts, select }: SearchProps) {
         <span aria-live="polite">{results.length ? results.length + " 条结果" : "没有符合条件的记录"}</span>
         <button className="text-button" onClick={clearSearch}>清空</button>
       </div>
-      {results.map(({ doc, line, selection }) => (
-        <button key={reviewKey(selection)} className="result" aria-current={reviewKey(selection) === reviewKey(workspace.selection)}
-          onClick={() => select(selection)}>
-          <strong>{doc.label} · 第 {line.id} 行</strong>
-          <span>{line.text}</span>
-          {line.review.note && <span className="result-note">批注 · {line.review.note}</span>}
-        </button>
-      ))}
+      <div className="result-list">
+        {results.map(({ doc, line, selection }) => (
+          <button key={reviewKey(selection)} className="result" aria-current={reviewKey(selection) === reviewKey(workspace.selection)}
+            onClick={() => select(selection)}>
+            <strong>{doc.label} · 第 {line.id} 行</strong>
+            <span>{line.text}</span>
+            {line.review.note && <span className="result-note">批注 · {line.review.note}</span>}
+          </button>
+        ))}
+      </div>
     </div>}
   </section>;
 }
