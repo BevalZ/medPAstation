@@ -116,6 +116,25 @@ it("ignores a late audio retry when a different document is selected", async () 
   expect(screen.queryByRole("slider")).toBeNull();
 });
 
+it.each(["keyboard", "moved", "pointer"])("handles %s focus on successful WAV import", async mode => {
+  let finish!: () => void;
+  const upload = vi.spyOn(desktop, "importWav").mockReturnValue(new Promise(resolve => { finish = resolve; }));
+  render(<App />);
+  const button = await screen.findByRole("button", { name: "导入合成 WAV" });
+  await waitFor(() => expect(button.hasAttribute("disabled")).toBe(false));
+  if (mode !== "pointer") button.focus();
+  fireEvent.click(button, { detail: mode === "pointer" ? 1 : 0 });
+  const file = new File([new Uint8Array(wav)], "demo.wav");
+  fireEvent.change(screen.getByLabelText("选择合成 WAV"), { target: { files: [file] } });
+  await waitFor(() => expect(upload).toHaveBeenCalledTimes(1));
+  const search = screen.getByRole("searchbox");
+  if (mode === "moved") search.focus();
+  await act(async () => finish());
+  const play = screen.getByRole("button", { name: "回听本行" });
+  expect(document.activeElement).toBe(mode === "keyboard" ? play : mode === "moved" ? search : document.body);
+  expect(start).not.toHaveBeenCalled();
+});
+
 it("imports bytes without a path, plays only the second interval and stops on document switch", async () => {
   const upload = vi.spyOn(desktop, "importWav").mockResolvedValue(undefined);
   render(<App />);

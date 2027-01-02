@@ -207,7 +207,10 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
             }} />
             <button ref={audioState === null ? readAction : undefined} className="secondary-button"
               disabled={!saved || bytes === undefined || importing}
-              onClick={() => input.current?.click()}>{importing ? "正在导入…" : "导入合成 WAV"}</button>
+              onClick={event => {
+                restoreActionFocus.current = event.currentTarget.matches(":focus-visible");
+                input.current?.click();
+              }}>{importing ? "正在导入…" : "导入合成 WAV"}</button>
           </div>
         )}
         {error && <p role="alert">{error}</p>}
