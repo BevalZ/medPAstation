@@ -26,6 +26,8 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(selected?.startMs ?? 0);
   const input = useRef<HTMLInputElement>(null);
+  const readAction = useRef<HTMLButtonElement>(null);
+  const focusAfterRetry = useRef(false);
   const activeButton = useRef<HTMLButtonElement>(null);
   const player = useRef<LinePlayer | null>(null);
   const activeLine = useRef(selected?.id);
@@ -86,6 +88,12 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
     });
     return () => { active = false; };
   }, [saved, bytes, selection, textOnly]);
+
+  useLayoutEffect(() => {
+    if (!focusAfterRetry.current || audioState === undefined) return;
+    focusAfterRetry.current = false;
+    if (document.activeElement === document.body) readAction.current?.focus();
+  }, [audioState]);
 
   async function importFile(file: File) {
     const token = ++request.current;
@@ -159,7 +167,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
           <>
             <div className="audio-title">合成音 · {tone} · 第 {selected.id} 行</div>
             <div className="audio-controls">
-              <button className="primary-button" onClick={() => {
+              <button ref={readAction} className="primary-button" onClick={() => {
                 if (playing && player.current) {
                   setPosition(Math.min(selected.endMs, player.current.stop()));
                   setPlaying(false);
@@ -178,12 +186,20 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
         ) : (
           <div className="audio-controls">
             <span>{!saved ? "请先保存当前位置" : bytes === undefined ? "正在读取音频…" : importStatus + " · " + tone}</span>
+            {audioState === "unavailable" && saved && !importing && (
+              <button ref={readAction} className="text-button" onClick={event => {
+                focusAfterRetry.current = event.currentTarget.matches(":focus-visible");
+                setError("");
+                setAudioState(undefined);
+              }}>重新读取</button>
+            )}
             <input hidden type="file" ref={input} aria-label="选择合成 WAV" accept=".wav" onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";
               if (file) void importFile(file);
             }} />
-            <button className="secondary-button" disabled={!saved || bytes === undefined || importing}
+            <button ref={audioState === null ? readAction : undefined} className="secondary-button"
+              disabled={!saved || bytes === undefined || importing}
               onClick={() => input.current?.click()}>{importing ? "正在导入…" : "导入合成 WAV"}</button>
           </div>
         )}

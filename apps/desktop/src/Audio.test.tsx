@@ -70,6 +70,52 @@ it("distinguishes a failed audio read from a confirmed missing import", async ()
   expect(desktop.loadAudio).toHaveBeenCalledTimes(2);
 });
 
+it("offers an in-place audio retry and restores playback without importing or moving", async () => {
+  let finish!: (audio: number[]) => void;
+  vi.mocked(desktop.loadAudio).mockRejectedValueOnce("InvalidSelection")
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  const upload = vi.spyOn(desktop, "importWav").mockResolvedValue(undefined);
+  render(<App />);
+  await screen.findByRole("alert");
+  fireEvent.click(screen.getByRole("button", { name: "重新读取" }));
+  expect(screen.getByText("正在读取音频…")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("button", { name: "重新读取" })).toBeNull();
+  expect(screen.getByRole("button", { name: "导入合成 WAV" }).hasAttribute("disabled")).toBe(true);
+  await act(async () => finish(wav));
+  expect(screen.getByRole("button", { name: "回听本行" })).toBeTruthy();
+  expect(desktop.loadAudio).toHaveBeenCalledTimes(2);
+  expect(desktop.loadAudio).toHaveBeenLastCalledWith(demoWorkspace.selection);
+  expect(upload).not.toHaveBeenCalled();
+  expect(desktop.saveSelection).not.toHaveBeenCalled();
+  expect(start).not.toHaveBeenCalled();
+});
+
+it("allows another audio retry after failure and stops offering it for a missing import", async () => {
+  vi.mocked(desktop.loadAudio).mockRejectedValueOnce("InvalidSelection").mockRejectedValueOnce("InvalidSelection");
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "重新读取" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("读取音频失败");
+  fireEvent.click(screen.getByRole("button", { name: "重新读取" }));
+  await screen.findByText("尚未导入 · 440 Hz");
+  expect(screen.queryByRole("button", { name: "重新读取" })).toBeNull();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(desktop.loadAudio).toHaveBeenCalledTimes(3);
+});
+
+it("ignores a late audio retry when a different document is selected", async () => {
+  let finish!: (audio: number[]) => void;
+  vi.mocked(desktop.loadAudio).mockRejectedValueOnce("InvalidSelection")
+    .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "重新读取" }));
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  await screen.findByText("尚未导入 · 660 Hz");
+  await act(async () => finish(wav));
+  expect(screen.getByText("尚未导入 · 660 Hz")).toBeTruthy();
+  expect(screen.queryByRole("slider")).toBeNull();
+});
+
 it("imports bytes without a path, plays only the second interval and stops on document switch", async () => {
   const upload = vi.spyOn(desktop, "importWav").mockResolvedValue(undefined);
   render(<App />);
