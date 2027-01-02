@@ -83,6 +83,23 @@ it("imports bytes without a path, plays only the second interval and stops on do
   expect(screen.queryByText(/private/)).toBeNull();
 });
 
+it("shows the selected line's start while playback is pending and after it fails", async () => {
+  let fail!: () => void;
+  vi.stubGlobal("AudioContext", class extends TestContext {
+    state = "suspended";
+    resume() { return new Promise<void>((_, reject) => { fail = () => reject(new Error()); }); }
+  });
+  vi.mocked(desktop.loadAudio).mockResolvedValue(wav);
+  render(<App />);
+  await screen.findByRole("button", { name: "回听本行" });
+  fireEvent.click(screen.getByRole("button", { name: /第 2 行/ }));
+  expect(screen.getByLabelText("合成音频").textContent).toContain("00:00.800 / 00:01.600");
+  await act(async () => fail());
+  expect(screen.getByRole("alert").textContent).toContain("无法回听该区间");
+  expect(screen.getByLabelText("合成音频").textContent).toContain("00:00.800 / 00:01.600");
+  expect(start).not.toHaveBeenCalled();
+});
+
 it("pauses, seeks and resumes within the selected line", async () => {
   vi.mocked(desktop.loadAudio).mockResolvedValue(wav);
   render(<App />);

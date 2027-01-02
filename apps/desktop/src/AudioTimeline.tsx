@@ -109,6 +109,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
     if (!bytes) return;
     setError("");
     activeLine.current = line.id;
+    setPosition(from);
     try {
       player.current ??= new LinePlayer(bytes);
       await player.current.play(line, from, (ms, active) => {
