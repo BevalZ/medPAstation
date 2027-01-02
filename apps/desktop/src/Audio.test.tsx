@@ -133,6 +133,67 @@ it("imports bytes without a path, plays only the second interval and stops on do
   expect(screen.queryByText(/private/)).toBeNull();
 });
 
+function delayedOutput() {
+  const pending: Array<() => void> = [];
+  vi.stubGlobal("AudioContext", class extends TestContext {
+    state = "suspended";
+    resume() {
+      return new Promise<void>(resolve => pending.push(() => {
+        this.state = "running";
+        resolve();
+      }));
+    }
+  });
+  vi.mocked(desktop.loadAudio).mockResolvedValue(wav);
+  return pending;
+}
+
+it("prevents repeat starts while preparing and enables pause when playback starts", async () => {
+  const pending = delayedOutput();
+  render(<App />);
+  const play = await screen.findByRole("button", { name: "回听本行" });
+  fireEvent.click(play);
+  fireEvent.click(play);
+  fireEvent.click(screen.getByRole("button", { name: /第 1 行/, pressed: true }));
+  expect(pending).toHaveLength(1);
+  expect(play.textContent).toBe("准备回听…");
+  expect(play.getAttribute("aria-busy")).toBe("true");
+  expect(play.hasAttribute("disabled")).toBe(true);
+  expect(start).not.toHaveBeenCalled();
+  await act(async () => pending[0]());
+  expect(play.textContent).toBe("暂停");
+  expect(play.hasAttribute("disabled")).toBe(false);
+  expect(play.getAttribute("aria-busy")).toBe("false");
+  expect(start).toHaveBeenCalledExactlyOnceWith(0, 0, 0.8);
+});
+
+it("keeps preparing the new line when the previous output request finishes", async () => {
+  const pending = delayedOutput();
+  render(<App />);
+  const play = await screen.findByRole("button", { name: "回听本行" });
+  fireEvent.click(play);
+  fireEvent.click(screen.getByRole("button", { name: /第 2 行/ }));
+  await act(async () => pending[0]());
+  expect(play.textContent).toBe("准备回听…");
+  expect(start).not.toHaveBeenCalled();
+  await act(async () => pending[1]());
+  expect(start).toHaveBeenCalledExactlyOnceWith(0, 0.8, 0.8);
+  expect(play.textContent).toBe("暂停");
+});
+
+it("cancels pending playback when seeking and keeps the chosen position", async () => {
+  const pending = delayedOutput();
+  render(<App />);
+  const play = await screen.findByRole("button", { name: "回听本行" });
+  fireEvent.click(play);
+  fireEvent.change(screen.getByRole("slider"), { target: { value: "300" } });
+  await act(async () => pending[0]());
+  expect(start).not.toHaveBeenCalled();
+  expect(play.textContent).toBe("继续回听");
+  fireEvent.click(play);
+  expect(start).toHaveBeenCalledExactlyOnceWith(0, 0.3, 0.5);
+});
+
 it("shows the selected line's start while playback is pending and after it fails", async () => {
   let fail!: () => void;
   vi.stubGlobal("AudioContext", class extends TestContext {
@@ -144,7 +205,9 @@ it("shows the selected line's start while playback is pending and after it fails
   await screen.findByRole("button", { name: "回听本行" });
   fireEvent.click(screen.getByRole("button", { name: /第 2 行/ }));
   expect(screen.getByLabelText("合成音频").textContent).toContain("00:00.800 / 00:01.600");
+  expect(screen.getByRole("button", { name: "准备回听…" }).hasAttribute("disabled")).toBe(true);
   await act(async () => fail());
+  expect(screen.getByRole("button", { name: "回听本行" }).hasAttribute("disabled")).toBe(false);
   expect(screen.getByRole("alert").textContent).toContain("无法回听该区间");
   expect(screen.getByLabelText("合成音频").textContent).toContain("00:00.800 / 00:01.600");
   expect(start).not.toHaveBeenCalled();

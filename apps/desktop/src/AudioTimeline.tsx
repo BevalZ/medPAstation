@@ -23,11 +23,13 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
   const bytes = audioState === "unavailable" ? null : audioState;
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
-  const [playing, setPlaying] = useState(false);
+  const [playback, setPlayback] = useState<"idle" | "preparing" | "playing">("idle");
+  const preparing = playback === "preparing";
+  const playing = playback === "playing";
   const [position, setPosition] = useState(selected?.startMs ?? 0);
   const input = useRef<HTMLInputElement>(null);
   const readAction = useRef<HTMLButtonElement>(null);
-  const focusAfterRetry = useRef(false);
+  const restoreActionFocus = useRef(false);
   const activeButton = useRef<HTMLButtonElement>(null);
   const player = useRef<LinePlayer | null>(null);
   const activeLine = useRef(selected?.id);
@@ -68,7 +70,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
     if (activeLine.current !== selected?.id) {
       activeLine.current = selected?.id;
       player.current?.stop();
-      setPlaying(false);
+      setPlayback("idle");
       setPosition(selected?.startMs ?? 0);
       // Playback errors belong to a line, while read and import errors belong to the document.
       if (bytes) setError("");
@@ -90,10 +92,10 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
   }, [saved, bytes, selection, textOnly]);
 
   useLayoutEffect(() => {
-    if (!focusAfterRetry.current || audioState === undefined) return;
-    focusAfterRetry.current = false;
+    if (!restoreActionFocus.current || audioState === undefined || preparing) return;
+    restoreActionFocus.current = false;
     if (document.activeElement === document.body) readAction.current?.focus();
-  }, [audioState]);
+  }, [audioState, playback]);
 
   async function importFile(file: File) {
     const token = ++request.current;
@@ -120,20 +122,22 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
     setError("");
     activeLine.current = line.id;
     setPosition(from);
+    setPlayback("preparing");
     try {
       player.current ??= new LinePlayer(bytes);
       await player.current.play(line, from, (ms, active) => {
         setPosition(ms);
-        setPlaying(active);
+        setPlayback(active ? "playing" : "idle");
       });
     } catch {
       player.current?.stop();
-      setPlaying(false);
+      setPlayback("idle");
       setError("无法回听该区间，请检查音频输出设备和时间范围。");
     }
   }
 
   function chooseLine(line: TranscriptLine) {
+    if (preparing && line.id === activeLine.current) return;
     select({ ...selection, lineId: line.id });
     void play(line, line.startMs);
   }
@@ -167,18 +171,21 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
           <>
             <div className="audio-title">合成音 · {tone} · 第 {selected.id} 行</div>
             <div className="audio-controls">
-              <button ref={readAction} className="primary-button" onClick={() => {
+              <button ref={readAction} className="primary-button" disabled={preparing} aria-busy={preparing} onClick={event => {
                 if (playing && player.current) {
                   setPosition(Math.min(selected.endMs, player.current.stop()));
-                  setPlaying(false);
-                } else void play(selected, paused ? position : selected.startMs);
-              }}>{playing ? "暂停" : paused ? "继续回听" : "回听本行"}</button>
+                  setPlayback("idle");
+                } else {
+                  restoreActionFocus.current = event.currentTarget.matches(":focus-visible");
+                  void play(selected, paused ? position : selected.startMs);
+                }
+              }}>{preparing ? "准备回听…" : playing ? "暂停" : paused ? "继续回听" : "回听本行"}</button>
               <input type="range" aria-label="本行回听进度" min={selected.startMs} max={selected.endMs}
                 value={position} onChange={(event) => {
                   const ms = event.currentTarget.valueAsNumber;
                   setPosition(ms);
                   if (playing && ms < selected.endMs) void play(selected, ms);
-                  else if (playing) { player.current?.stop(); setPlaying(false); }
+                  else if (playing || preparing) { player.current?.stop(); setPlayback("idle"); }
                 }} />
             </div>
             <div className="audio-time">{formatTime(position)} / {formatTime(selected.endMs)}</div>
@@ -188,7 +195,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
             <span>{!saved ? "请先保存当前位置" : bytes === undefined ? "正在读取音频…" : importStatus + " · " + tone}</span>
             {audioState === "unavailable" && saved && !importing && (
               <button ref={readAction} className="text-button" onClick={event => {
-                focusAfterRetry.current = event.currentTarget.matches(":focus-visible");
+                restoreActionFocus.current = event.currentTarget.matches(":focus-visible");
                 setError("");
                 setAudioState(undefined);
               }}>重新读取</button>
