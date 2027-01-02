@@ -46,6 +46,22 @@ describe("desktop review shell", () => {
     expect(screen.getByText("没有符合条件的记录")).toBeTruthy();
   });
 
+  it("omits blank note previews without hiding the matching transcript or changing the note", async () => {
+    const write = vi.spyOn(desktop, "saveReview").mockResolvedValue(undefined);
+    render(<App />);
+    const note = await screen.findByLabelText<HTMLTextAreaElement>("人工批注");
+    const blank = " \n\u3000";
+    fireEvent.change(note, { target: { value: blank } });
+    fireEvent.click(screen.getByText("保存复盘"));
+    await screen.findByText("复盘已保存");
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "稍后复核" } });
+    expect(screen.getByRole("button", { name: /普通文档.*稍后复核/ })).toBeTruthy();
+    expect(screen.getByText("有批注 0")).toBeTruthy();
+    expect(screen.queryByText(/^批注 ·/)).toBeNull();
+    expect(note.value).toBe(blank);
+    expect(write).toHaveBeenCalledWith(demoWorkspace.selection, expect.objectContaining({ note: blank }));
+  });
+
   it("shows the new quote from the top without moving focus or losing the previous draft", async () => {
     render(<App />);
     const note = await screen.findByLabelText("人工批注");

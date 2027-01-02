@@ -148,7 +148,7 @@ export function ReviewSearch({ workspace, drafts, select }: SearchProps) {
             onClick={() => select(selection)}>
             <strong>{doc.label} · 第 {line.id} 行</strong>
             <span>{line.text}</span>
-            {line.review.note && <span className="result-note">批注 · {line.review.note}</span>}
+            {line.review.note.trim() && <span className="result-note">批注 · {line.review.note}</span>}
           </button>
         ))}
       </div>
