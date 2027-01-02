@@ -387,6 +387,22 @@ describe("desktop review shell", () => {
     render(<App />);
     expect((await screen.findByRole("alert")).textContent).toContain("另一个窗口");
   });
+  it("moves keyboard focus to the selected document when the follow-up shortcut disappears", async () => {
+    const followUp = { ...demoWorkspace.documents[1], id: "follow-up" as const, label: "门诊复诊" };
+    vi.mocked(desktop.loadDemoWorkspace).mockResolvedValue({
+      ...demoWorkspace, documents: [...demoWorkspace.documents, followUp],
+    });
+    render(<App />);
+    const shortcut = await screen.findByRole("button", { name: /打开门诊复诊样例/ });
+    shortcut.focus();
+    fireEvent.click(shortcut);
+    await screen.findByText("位置已保存");
+    expect(shortcut.hidden).toBe(true);
+    const selected = screen.getByRole("option", { name: /门诊复诊/, selected: true });
+    expect(document.activeElement === selected).toBe(true);
+    expect(desktop.saveSelection).toHaveBeenCalledTimes(1);
+  });
+
   it("switches same-day documents with keyboard and scopes the selected line", async () => {
     render(<App />);
     const main = await screen.findByRole("option", { name: /普通文档/ });

@@ -61,9 +61,17 @@ export function App() {
     }
   }, [saveError]);
 
-  const selectDocument = useCallback((next: number) => {
+  const focusShortcutTarget = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusShortcutTarget.current) return;
+    focusShortcutTarget.current = false;
+    options.current[index]?.focus();
+  }, [index]);
+
+  const selectDocument = useCallback((next: number, fromKeyboardShortcut = false) => {
     const doc = workspace?.documents[next];
     if (!workspace || !doc || !doc.lines.length || next === index) return;
+    focusShortcutTarget.current = fromKeyboardShortcut;
     select({ date: workspace.date, documentId: doc.id, revision: doc.revision, lineId: doc.lines[0].id });
   }, [index, workspace, select]);
 
@@ -125,6 +133,7 @@ export function App() {
 
   const selected = doc.lines.find((line) => line.id === workspace.selection.lineId);
   const selection = workspace.selection;
+  const followUpIndex = workspace.documents.findIndex(item => item.id === "follow-up");
   const key = reviewKey(selection);
   const sourceKey = [workspace.date, doc.id, doc.revision].join("/");
   const saved = !saving && !saveError;
@@ -170,8 +179,10 @@ export function App() {
       <div className="demo-banner">
         <strong>{workspace.source} / 模拟处理</strong>
         <span>演示转写为虚构文本。合成 WAV 只含提示音，用于核对时间区间。</span>
-        <button className="text-button" onClick={() => selectDocument(workspace.documents.findIndex(item => item.id === "follow-up"))}
-          hidden={doc.id === "follow-up" || !workspace.documents.some(item => item.id === "follow-up")}>打开门诊复诊样例 →</button>
+        <button className="text-button" hidden={followUpIndex < 0 || followUpIndex === index}
+          onClick={event => selectDocument(followUpIndex, event.currentTarget.matches(":focus-visible"))}>
+          打开门诊复诊样例 →
+        </button>
       </div>
       <section className="workspace-grid" aria-label="临床复盘工作区">
         <aside className="document-panel panel">
