@@ -37,7 +37,11 @@ export function ReviewEditor({ line, draft, saved, edit, commit }: EditorProps) 
   const value = draft?.review ?? line.review;
   const hasReview = value.note || value.confirmed || value.todo || value.evidence !== "Unassessed";
   function change(patch: Partial<Review>) {
-    edit({ review: { ...value, ...patch } });
+    const review = { ...value, ...patch };
+    const original = line.review;
+    const unchanged = review.note === original.note && review.evidence === original.evidence &&
+      review.confirmed === original.confirmed && review.todo === original.todo;
+    edit(unchanged ? undefined : { review });
   }
   function discard() {
     edit();

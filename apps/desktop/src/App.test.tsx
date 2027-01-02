@@ -79,6 +79,30 @@ describe("desktop review shell", () => {
     expect(desktop.saveSelection).not.toHaveBeenCalled();
   });
 
+  it("clears the draft only when all edits match the saved review again", async () => {
+    const write = vi.spyOn(desktop, "saveReview").mockResolvedValue(undefined);
+    render(<App />);
+    const note = await screen.findByLabelText("人工批注");
+    const todo = screen.getByLabelText("加入待办");
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "保存复盘" });
+    fireEvent.change(note, { target: { value: "演示批注" } });
+    fireEvent.click(save);
+    await screen.findByText("复盘已保存");
+
+    fireEvent.change(note, { target: { value: "演示批注 " } });
+    fireEvent.click(todo);
+    fireEvent.click(todo);
+    expect(screen.getByText("草稿未保存")).toBeTruthy();
+    expect(save.disabled).toBe(false);
+
+    fireEvent.change(note, { target: { value: "演示批注" } });
+    expect(save.disabled).toBe(true);
+    expect(screen.getByText("复盘已保存")).toBeTruthy();
+    expect(screen.getByText("草稿 0")).toBeTruthy();
+    expect(screen.queryByText(/退出前请保存/)).toBeNull();
+    expect(write).toHaveBeenCalledTimes(1);
+  });
+
   it("returns keyboard focus to the note when discarding an edit", async () => {
     const write = vi.spyOn(desktop, "saveReview").mockResolvedValue(undefined);
     render(<App />);
