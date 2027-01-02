@@ -60,6 +60,10 @@ it("distinguishes a failed audio read from a confirmed missing import", async ()
   expect(screen.getByText("导入状态未知 · 440 Hz")).toBeTruthy();
   expect(screen.queryByRole("slider")).toBeNull();
 
+  fireEvent.click(screen.getByRole("button", { name: /第 2 行/ }));
+  await screen.findByText("普通文档 · 第 2 行");
+  expect(screen.getByRole("alert").textContent).toContain("读取音频失败");
+
   fireEvent.keyDown(window, { key: "ArrowDown" });
   await screen.findByText("尚未导入 · 660 Hz");
   expect(screen.queryByRole("alert")).toBeNull();
@@ -97,6 +101,20 @@ it("shows the selected line's start while playback is pending and after it fails
   await act(async () => fail());
   expect(screen.getByRole("alert").textContent).toContain("无法回听该区间");
   expect(screen.getByLabelText("合成音频").textContent).toContain("00:00.800 / 00:01.600");
+  expect(start).not.toHaveBeenCalled();
+});
+
+it("clears a playback error when a search result selects another line without playing it", async () => {
+  vi.spyOn(TestContext.prototype, "createBufferSource").mockImplementationOnce(() => { throw new Error(); });
+  vi.mocked(desktop.loadAudio).mockResolvedValue(wav);
+  render(<App />);
+  fireEvent.click(await screen.findByRole("button", { name: "回听本行" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("无法回听该区间");
+
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "保留问题" } });
+  fireEvent.click(screen.getByRole("button", { name: /普通文档 · 第 2 行/ }));
+  await screen.findByText("合成音 · 440 Hz · 第 2 行");
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(start).not.toHaveBeenCalled();
 });
 

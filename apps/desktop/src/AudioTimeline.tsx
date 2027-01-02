@@ -68,8 +68,10 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
       player.current?.stop();
       setPlaying(false);
       setPosition(selected?.startMs ?? 0);
+      // Playback errors belong to a line, while read and import errors belong to the document.
+      if (bytes) setError("");
     }
-  }, [selected]);
+  }, [selected, bytes]);
 
   useEffect(() => {
     if (textOnly || !saved || bytes !== undefined) return;
