@@ -19,7 +19,8 @@ type Props = {
 
 export function AudioTimeline({ doc, selection, saved, select }: Props) {
   const selected = doc.lines.find((line) => line.id === selection.lineId);
-  const [bytes, setBytes] = useState<number[] | null>();
+  const [audioState, setAudioState] = useState<number[] | null | "unavailable">();
+  const bytes = audioState === "unavailable" ? null : audioState;
   const [importing, setImporting] = useState(false);
   const [error, setError] = useState("");
   const [playing, setPlaying] = useState(false);
@@ -74,10 +75,10 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
     if (textOnly || !saved || bytes !== undefined) return;
     let active = true;
     loadAudio(selection).then((audio) => {
-      if (active) setBytes(audio);
+      if (active) setAudioState(audio);
     }).catch((reason) => {
       if (active) {
-        setBytes(null);
+        setAudioState("unavailable");
         setError("读取音频失败。" + storageMessage(reason));
       }
     });
@@ -93,7 +94,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
       const audio = Array.from(new Uint8Array(await file.arrayBuffer()));
       if (token !== request.current) return;
       await importWav(selection, audio);
-      if (token === request.current) setBytes(audio);
+      if (token === request.current) setAudioState(audio);
     } catch (reason) {
       if (token !== request.current) return;
       if (reason === "InvalidWav") setError("请选择本篇对应的 " + tone + " 合成 WAV。文件格式或内容不匹配。");
@@ -127,6 +128,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
   }
 
   const paused = selected && position > selected.startMs && position < selected.endMs;
+  const importStatus = audioState === null ? "尚未导入" : "导入状态未知";
   return (
     <>
       <div className="transcript-list">
@@ -172,7 +174,7 @@ export function AudioTimeline({ doc, selection, saved, select }: Props) {
           </>
         ) : (
           <div className="audio-controls">
-            <span>{!saved ? "请先保存当前位置" : bytes === undefined ? "正在读取音频…" : "尚未导入 · " + tone}</span>
+            <span>{!saved ? "请先保存当前位置" : bytes === undefined ? "正在读取音频…" : importStatus + " · " + tone}</span>
             <input hidden type="file" ref={input} aria-label="选择合成 WAV" accept=".wav" onChange={(event) => {
               const file = event.currentTarget.files?.[0];
               event.currentTarget.value = "";

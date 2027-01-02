@@ -52,6 +52,20 @@ it("cancels pending playback before the output device is ready", async () => {
   expect(update).not.toHaveBeenCalled();
 });
 
+it("distinguishes a failed audio read from a confirmed missing import", async () => {
+  vi.mocked(desktop.loadAudio).mockRejectedValueOnce("InvalidSelection");
+  render(<App />);
+  expect((await screen.findByRole("alert")).textContent).toContain("读取音频失败");
+  expect(screen.queryByText(/尚未导入/)).toBeNull();
+  expect(screen.getByText("导入状态未知 · 440 Hz")).toBeTruthy();
+  expect(screen.queryByRole("slider")).toBeNull();
+
+  fireEvent.keyDown(window, { key: "ArrowDown" });
+  await screen.findByText("尚未导入 · 660 Hz");
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(desktop.loadAudio).toHaveBeenCalledTimes(2);
+});
+
 it("imports bytes without a path, plays only the second interval and stops on document switch", async () => {
   const upload = vi.spyOn(desktop, "importWav").mockResolvedValue(undefined);
   render(<App />);
